@@ -256,9 +256,15 @@
     transition: width 0.4s ease;
   }
   .sub {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 12px;
     margin-top: 8px;
     font-size: 13px;
     color: var(--text-muted);
+  }
+  .sub-part {
+    white-space: nowrap;
   }
   .note {
     margin-top: 4px;
@@ -359,6 +365,23 @@ function fmtResetsIn(iso) {
   return 'resets in ' + (parts.join(' ') || '<1m');
 }
 
+function fmtResetsAt(iso) {
+  const at = new Date(iso);
+  const time = at.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false });
+  if (at.toDateString() === new Date().toDateString()) return time;
+  return `${at.toLocaleDateString('en-US', { weekday: 'short' })} ${time}`;
+}
+
+function fmtReset(iso) {
+  if (!iso) return '';
+  const rel = fmtResetsIn(iso);
+  return new Date(iso).getTime() <= Date.now() ? rel : `${rel} (at ${fmtResetsAt(iso)})`;
+}
+
+function subLine(...parts) {
+  return parts.filter(Boolean).map(p => `<span class="sub-part">${p}</span>`).join('');
+}
+
 function fmtMoney(minorAmount, currency, decimals) {
   const places = decimals ?? 2;
   const amount = minorAmount / Math.pow(10, places);
@@ -391,9 +414,9 @@ function expectedProgress(resetsAtIso, durationMs) {
   return Math.max(0, Math.min(100, frac * 100));
 }
 
-function fmtPaceSuffix(expected) {
+function fmtPace(expected) {
   if (expected == null) return '';
-  return ` · expected ~${expected.toFixed(0)}% by now`;
+  return `expected ~${expected.toFixed(0)}% by now`;
 }
 
 function fmtWindowDuration(minutes) {
@@ -566,7 +589,7 @@ async function refresh() {
       label: '5-hour window (session)',
       percent: data.five_hour?.utilization ?? sessionLimit?.percent ?? 0,
       statusText: sessionLimit?.severity,
-      sub: fmtResetsIn(sessionResetsAt) + fmtPaceSuffix(sessionPace),
+      sub: subLine(fmtReset(sessionResetsAt), fmtPace(sessionPace)),
       expectedPercent: sessionPace,
     }));
 
@@ -577,7 +600,7 @@ async function refresh() {
       label: 'Weekly limit (7 days)',
       percent: data.seven_day?.utilization ?? weeklyLimit?.percent ?? 0,
       statusText: weeklyLimit?.severity,
-      sub: fmtResetsIn(weeklyResetsAt) + fmtPaceSuffix(weeklyPace),
+      sub: subLine(fmtReset(weeklyResetsAt), fmtPace(weeklyPace)),
       expectedPercent: weeklyPace,
     }));
 
@@ -593,7 +616,7 @@ async function refresh() {
         label: `Weekly limit — ${escapeHtml(name)}`,
         percent: limit.percent ?? 0,
         statusText: limit.severity,
-        sub: fmtResetsIn(limit.resets_at) + fmtPaceSuffix(pace),
+        sub: subLine(fmtReset(limit.resets_at), fmtPace(pace)),
         expectedPercent: pace,
         note: share
           ? `Capped at ${share.allowance_percent_of_weekly}% of the weekly limit; ${share.used_percent_of_weekly}% of the weekly limit used so far.`
@@ -621,11 +644,11 @@ async function refresh() {
         let euPace = null;
         let euNote = '';
         if (eu.resets_at) {
-          resetSub = fmtResetsIn(eu.resets_at);
+          resetSub = fmtReset(eu.resets_at);
           euPace = expectedProgress(eu.resets_at, nextMonthBoundsUTC().end - nextMonthBoundsUTC().start);
         } else {
           const { start, end } = nextMonthBoundsUTC();
-          resetSub = fmtResetsIn(new Date(end).toISOString());
+          resetSub = fmtReset(new Date(end).toISOString());
           euPace = Math.max(0, Math.min(100, ((Date.now() - start) / (end - start)) * 100));
           euNote = 'Not explicitly reported, assuming calendar-month reset.';
         }
@@ -636,7 +659,7 @@ async function refresh() {
           percent: eu.utilization ?? 0,
           statusText: data.spend?.severity,
           valueText: euValue,
-          sub: resetSub + fmtPaceSuffix(euPace),
+          sub: subLine(resetSub, fmtPace(euPace)),
           expectedPercent: euPace,
           note: euNote,
         }));
@@ -677,7 +700,7 @@ async function refresh() {
           label: limit.label || 'Codex rate limit',
           percent: limit.percent,
           statusText: limit.severity,
-          sub: fmtResetsIn(resetsAt) + fmtPaceSuffix(expected),
+          sub: subLine(fmtReset(resetsAt), fmtPace(expected)),
           expectedPercent: expected,
         });
       });
@@ -692,7 +715,7 @@ async function refresh() {
         label: 'Individual usage limit',
         percent: individualLimit.percent,
         valueText,
-        sub: fmtResetsIn(individualLimit.resets_at),
+        sub: subLine(fmtReset(individualLimit.resets_at)),
       }));
     }
 
