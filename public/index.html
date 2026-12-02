@@ -235,24 +235,20 @@
     background: var(--track);
     overflow: hidden;
     margin-top: 4px;
+    position: relative;
+  }
+  .meter-expected {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    margin-left: -1px;
+    background: var(--text-primary);
+    pointer-events: none;
   }
   .meter-fill {
     height: 100%;
     border-radius: 5px;
-    transition: width 0.4s ease;
-  }
-  .meter-pace-track {
-    height: 4px;
-    border-radius: 2px;
-    background: var(--track);
-    overflow: hidden;
-    margin-top: 6px;
-  }
-  .meter-pace-fill {
-    height: 100%;
-    border-radius: 2px;
-    background: var(--text-secondary);
-    opacity: 0.6;
     transition: width 0.4s ease;
   }
   .sub {
@@ -434,9 +430,6 @@ function meterCard({ label, percent, statusText, sub, expectedPercent, note, val
   const pct = Math.max(0, Math.min(100, percent));
   const hasPace = expectedPercent != null;
   const expPct = hasPace ? Math.max(0, Math.min(100, expectedPercent)) : 0;
-  const paceHtml = hasPace
-    ? `<div class="meter-pace-track"><div class="meter-pace-fill" style="width:${expPct}%"></div></div>`
-    : '';
   const noteHtml = note ? `<div class="note">${note}</div>` : '';
   return `
     <div class="card">
@@ -445,8 +438,7 @@ function meterCard({ label, percent, statusText, sub, expectedPercent, note, val
         <span class="status-pill"><span class="status-dot" style="background:${color}"></span>${pct.toFixed(0)}%</span>
       </div>
       <div class="value">${valueText ?? pct.toFixed(0) + '%'}</div>
-      <div class="meter-track"><div class="meter-fill" style="width:${pct}%;background:${color}"></div></div>
-      ${paceHtml}
+      <div class="meter-track"><div class="meter-fill" style="width:${pct}%;background:${color}"></div>${hasPace ? `<div class="meter-expected" style="left:${expPct}%"></div>` : ''}</div>
       <div class="sub">${sub}</div>
       ${noteHtml}
     </div>
