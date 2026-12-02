@@ -229,21 +229,25 @@
     border-radius: 50%;
     display: inline-block;
   }
+  .meter-bar {
+    position: relative;
+    margin-top: 4px;
+  }
   .meter-track {
     height: 10px;
     border-radius: 5px;
     background: var(--track);
     overflow: hidden;
-    margin-top: 4px;
-    position: relative;
   }
   .meter-expected {
     position: absolute;
-    top: 0;
-    bottom: 0;
-    width: 2px;
-    margin-left: -1px;
+    top: -3px;
+    bottom: -3px;
+    width: 3px;
+    margin-left: -1.5px;
+    border-radius: 2px;
     background: var(--text-primary);
+    box-shadow: 0 0 0 1.5px var(--surface-1);
     pointer-events: none;
   }
   .meter-fill {
@@ -438,7 +442,10 @@ function meterCard({ label, percent, statusText, sub, expectedPercent, note, val
         <span class="status-pill"><span class="status-dot" style="background:${color}"></span>${pct.toFixed(0)}%</span>
       </div>
       <div class="value">${valueText ?? pct.toFixed(0) + '%'}</div>
-      <div class="meter-track"><div class="meter-fill" style="width:${pct}%;background:${color}"></div>${hasPace ? `<div class="meter-expected" style="left:${expPct}%"></div>` : ''}</div>
+      <div class="meter-bar">
+        <div class="meter-track"><div class="meter-fill" style="width:${pct}%;background:${color}"></div></div>
+        ${hasPace ? `<div class="meter-expected" style="left:${expPct}%"></div>` : ''}
+      </div>
       <div class="sub">${sub}</div>
       ${noteHtml}
     </div>
