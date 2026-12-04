@@ -127,3 +127,57 @@ test('an unreadable history file does not stop the server and is left alone', (t
   assert.strictEqual(history.series('session', 0)[0].length, 1);
   assert.ok(fs.statSync(directory).isDirectory());
 });
+
+test('a failing write is logged once, keeps retention and recovers', (t) => {
+  const log = t.mock.method(console, 'error', () => {});
+  const now = Date.now();
+  const directory = path.join(path.dirname(tempFile()), 'missing');
+  const file = path.join(directory, 'history.jsonl');
+  const history = createHistory(file);
+  history.record([{ id: 'weekly', percent: 1 }], now - 40 * DAY);
+  history.record([{ id: 'weekly', percent: 2 }], now - 3 * MINUTE);
+  history.record([{ id: 'weekly', percent: 3 }], now - 2 * MINUTE);
+
+  assert.strictEqual(log.mock.callCount(), 1);
+  assert.deepStrictEqual(history.series('weekly', 0)[0].map((p) => p[1]), [2, 3]);
+
+  fs.mkdirSync(directory);
+  history.record([{ id: 'weekly', percent: 4 }], now);
+  assert.deepStrictEqual(createHistory(file).series('weekly', 0)[0].at(-1), [now, 4, null]);
+});
+
+test('readings less than a minute apart do not pile up', () => {
+  const now = Date.now();
+  const history = createHistory(tempFile());
+  history.record([{ id: 'session', percent: 1 }], now - 5000);
+  history.record([{ id: 'session', percent: 1 }], now);
+  history.record([{ id: 'codex_individual', percent: 7 }], now);
+
+  assert.strictEqual(history.series('session', 0)[0].length, 1);
+  assert.strictEqual(history.series('codex_individual', 0)[0].length, 1);
+});
+
+test('the current cycle is cut at the last drop before thinning', () => {
+  const now = Date.now();
+  const history = createHistory(tempFile());
+  const old = 3000;
+  for (let i = 0; i < old; i++) {
+    history.record([{ id: 'codex_individual', percent: 50 + i / 100 }], now - (old + 39 - i) * 3 * MINUTE);
+  }
+  for (let i = 0; i < 40; i++) {
+    history.record([{ id: 'codex_individual', percent: i }], now - (39 - i) * 3 * MINUTE);
+  }
+
+  const segments = history.series('codex_individual', 0, { sinceDrop: true });
+  assert.deepStrictEqual(segments.map((s) => s.length), [40]);
+  assert.strictEqual(segments[0][0][1], 0);
+});
+
+test('broken lines are reported', (t) => {
+  const log = t.mock.method(console, 'error', () => {});
+  const file = tempFile();
+  fs.writeFileSync(file, `${JSON.stringify({ t: Date.now(), m: { weekly: [2] } })}\n{"t":\nnonsense\n`);
+  createHistory(file);
+
+  assert.match(log.mock.calls[0].arguments.join(' '), /2 unreadable/);
+});

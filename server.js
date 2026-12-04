@@ -84,7 +84,7 @@ function saveNotifyState() {
 const history = createHistory(HISTORY_PATH);
 function recordHistory(metrics) {
   try {
-    history.record(metrics);
+    history.record(metrics.map((metric) => ({ ...metric, id: metric.historyId ?? metric.id })));
   } catch (err) {
     console.error('recording usage history failed:', err.message);
   }
@@ -347,6 +347,8 @@ function codexMetrics(data) {
     if (!window?.kind || !Number.isFinite(window.percent)) continue;
     metrics.push({
       id: window.kind,
+      // The window length keeps histories apart if Codex moves a window to another slot.
+      historyId: window.window_minutes ? `${window.kind}_${window.window_minutes}` : window.kind,
       provider: 'codex',
       label: window.label || window.kind,
       percent: window.percent,
@@ -675,8 +677,8 @@ app.get('/api/codex/usage', async (req, res) => {
 });
 
 app.get('/api/history', (req, res) => {
-  const { metric } = req.query;
-  const since = Number(req.query.since ?? 0);
+  const { metric, since: rawSince = '0', cycle } = req.query;
+  const since = typeof rawSince === 'string' ? Number(rawSince) : NaN;
   if (typeof metric !== 'string' || !metric) {
     res.status(400).json({ error: 'Missing metric.' });
     return;
@@ -686,7 +688,7 @@ app.get('/api/history', (req, res) => {
     return;
   }
   res.set('Cache-Control', 'no-store');
-  res.json({ segments: history.series(metric, since) });
+  res.json({ segments: history.series(metric, since, { sinceDrop: cycle === '1' }) });
 });
 
 app.get('/api/vapid-public-key', (req, res) => {

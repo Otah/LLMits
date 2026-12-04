@@ -86,13 +86,14 @@ Credentials are only ever read, never written or logged.
 | `GET` | `/` | The dashboard (static files from `public/`). |
 | `GET` | `/api/usage` | Claude usage, proxied from `https://api.anthropic.com/api/oauth/usage`. |
 | `GET` | `/api/codex/usage` | Codex rate-limit windows, via the local Codex app-server. |
-| `GET` | `/api/history?metric=…&since=…` | Recorded readings of one metric (e.g. `session`, `weekly`, `extra_usage`, `codex_primary`) since an epoch-milliseconds time. Returns `{ segments: [[[time, percent, spentCredits], …], …] }`, split where readings paused and thinned to about 300 points; credits are in minor units and only set for `extra_usage`. |
+| `GET` | `/api/history?metric=…&since=…` | Recorded readings of one metric; see [Usage history](#usage-history). |
 | `GET` | `/api/vapid-public-key` | VAPID public key, used by the browser to subscribe to push. |
 | `POST` | `/api/subscribe` | Register a push subscription. |
 | `POST` | `/api/unsubscribe` | Remove a push subscription. |
 
 There is **no authentication** on the endpoints or the UI — usage percentages
-aren't considered secret, and the intended audience is `localhost`. Add auth
+aren't considered secret, and the intended audience is `localhost`. This
+includes up to 32 days of usage and extra credit spend history. Add auth
 yourself if you run this somewhere less trusted.
 
 ## Push notifications
@@ -136,9 +137,24 @@ successful refresh appends a line to `usage-history.jsonl` next to `server.js`
 (git-ignored). Readings older than 32 days are dropped. Charts start empty, and
 time when the server couldn't fetch usage shows as a gap (short pauses can be
 too narrow to see on weekly and monthly charts). The Codex individual limit has
-no reported window length, so its chart has no even-pace line and starts after
-the last drop in usage. If the history file can't be read or rewritten at
-startup, history is kept in memory only.
+no reported window length, so its chart has no even-pace line and starts at the
+last drop in usage. If the history file can't be read at startup, it is left
+alone and history is kept in memory only; failed writes are logged.
+
+`GET /api/history` takes:
+
+- `metric` (required): `session`, `weekly`, `weekly_<model name in lower case,
+  other characters as _>`, `extra_usage`, `codex_individual`, or a Codex window
+  as `<slot>_<minutes>` (e.g. `codex_primary_300`).
+- `since`: epoch **milliseconds**, default `0`; nothing older than 32 days is
+  returned.
+- `cycle=1`: only readings from the last drop in usage.
+
+It returns `{ "segments": [[[time, percent, spentCredits], …], …] }`, split
+where readings paused and thinned to about 300 points. `spentCredits` is `null`
+except for `extra_usage`, in minor units (currency and decimal places come from
+`/api/usage`); `percent` is `null` when extra credits are unlimited. An unknown
+metric returns no segments.
 
 ## Caching and rate-limit backoff
 
