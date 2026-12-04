@@ -8,6 +8,7 @@ const webpush = require('web-push');
 const { execFile } = require('child_process');
 const { promisify } = require('util');
 const { createHistory } = require('./history');
+const { claudeResets, codexResets, summarize, warnExpiring } = require('./resets');
 
 const execFileAsync = promisify(execFile);
 
@@ -23,6 +24,13 @@ const KEYCHAIN_SERVICES = [
 const CACHE_TTL_MS = 3 * 60 * 1000;
 const MAX_CACHE_AGE_MS = 24 * 60 * 60 * 1000;
 const ERROR_BACKOFF_MS = 60 * 1000;
+
+// Off by default: Anthropic only reports free resets to a Claude Code User-Agent, on an undocumented parameter.
+const CLAUDE_RESETS_ENABLED = process.env.CLAUDE_RESETS === '1';
+const CLAUDE_RESETS_URL = 'https://api.anthropic.com/api/oauth/usage?cedar_ember=1&skip_spend=1';
+const CLAUDE_CODE_USER_AGENT = 'claude-cli/2.1.335 (external, cli)';
+// A request of its own and rare, so it can't break or rate-limit the usage meters much.
+const CLAUDE_RESETS_INTERVAL_MS = 60 * 60 * 1000;
 
 const VAPID_PATH = path.join(__dirname, 'vapid-keys.json');
 const SUBSCRIPTIONS_PATH = path.join(__dirname, 'subscriptions.json');
@@ -145,6 +153,8 @@ let cache = null; // { status, body, fetchedAt } — last successful (2xx) respo
 let lastError = null; // { status, body, attemptedAt } — most recent failed upstream attempt
 let codexCache = null; // { status, body, fetchedAt } — last successful Codex response
 let codexLastError = null; // { status, body, attemptedAt } — most recent failed Codex attempt
+const freeResets = { claude: null, codex: null }; // { resets, fetchedAt } — last successful reading
+let claudeResetsRefusal = null;
 
 function extractPercents(data) {
   const limitsByKind = Object.fromEntries((data.limits || []).map((l) => [l.kind, l]));
@@ -221,14 +231,17 @@ function appendSentence(body, sentence) {
   return sentence ? `${body} ${sentence}` : body;
 }
 
+// Resolves to the number of subscribers reached.
 async function sendNotificationToAll(payload) {
-  if (subscriptions.length === 0) return;
+  if (subscriptions.length === 0) return 0;
   const body = JSON.stringify(payload);
   const stillValid = [];
+  let delivered = 0;
   for (const sub of subscriptions) {
     try {
       await webpush.sendNotification(sub, body);
       stillValid.push(sub);
+      delivered += 1;
     } catch (err) {
       if (err.statusCode !== 404 && err.statusCode !== 410) {
         console.error('push send failed:', err.statusCode, err.message);
@@ -241,6 +254,14 @@ async function sendNotificationToAll(payload) {
     subscriptions = stillValid;
     saveSubscriptions();
   }
+  return delivered;
+}
+
+function updateFreeResets(provider, resets) {
+  freeResets[provider] = { resets, fetchedAt: Date.now() };
+  const warned = notifyState.reset_warnings || (notifyState.reset_warnings = {});
+  warnExpiring(provider, resets, { warned, send: sendNotificationToAll, save: saveNotifyState })
+    .catch((err) => console.error(`${provider} reset expiry warning failed:`, err.message));
 }
 
 function claudeMetrics(data) {
@@ -416,6 +437,27 @@ async function refreshCache() {
       body: JSON.stringify({ error: 'Upstream request to Anthropic API failed.' }),
       attemptedAt: Date.now(),
     };
+  }
+}
+
+async function refreshClaudeResets() {
+  try {
+    const upstream = await fetch(CLAUDE_RESETS_URL, {
+      headers: {
+        Authorization: `Bearer ${await getAccessToken()}`,
+        'anthropic-beta': 'oauth-2025-04-20',
+        'User-Agent': CLAUDE_CODE_USER_AGENT,
+      },
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!upstream.ok) throw new Error(`upstream returned ${upstream.status}`);
+    const block = (await upstream.json()).cedar_ember;
+    const refusal = block?.eligible === false ? String(block.ineligible_reason) : null;
+    if (refusal && refusal !== claudeResetsRefusal) console.error('Claude reports no eligibility for free resets:', refusal);
+    claudeResetsRefusal = refusal;
+    updateFreeResets('claude', claudeResets(block));
+  } catch (err) {
+    console.error('Claude free resets request failed:', err.message);
   }
 }
 
@@ -606,6 +648,7 @@ async function refreshCodexCache() {
       const metrics = codexMetrics(usage);
       recordHistory(metrics);
       if (metrics.length) evaluateMetricThresholds(usage, metrics);
+      updateFreeResets('codex', codexResets(usage.codex.reset_credits));
     } catch (err) {
       console.error('codex threshold evaluation failed:', err.message);
     }
@@ -676,6 +719,12 @@ app.get('/api/codex/usage', async (req, res) => {
   }
 });
 
+app.get('/api/resets', (req, res) => {
+  const current = (entry) => (entry && Date.now() - entry.fetchedAt < MAX_CACHE_AGE_MS ? summarize(entry.resets) : null);
+  res.set('Cache-Control', 'no-store');
+  res.json({ claude: current(freeResets.claude), codex: current(freeResets.codex) });
+});
+
 app.get('/api/history', (req, res) => {
   const { metric, since: rawSince = '0', cycle } = req.query;
   const since = typeof rawSince === 'string' ? Number(rawSince) : NaN;
@@ -728,3 +777,7 @@ setInterval(() => {
 }, CACHE_TTL_MS);
 refreshCache().catch((err) => console.error('initial refresh failed:', err.message));
 refreshCodexCache().catch((err) => console.error('initial codex refresh failed:', err.message));
+if (CLAUDE_RESETS_ENABLED) {
+  setInterval(refreshClaudeResets, CLAUDE_RESETS_INTERVAL_MS);
+  refreshClaudeResets();
+}
