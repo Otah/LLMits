@@ -31,8 +31,11 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      # There is no automated test suite. These checks catch syntax errors and
-      # malformed static assets, which is what can be verified without one.
+      - name: Test
+        run: npm test
+
+      # Tests only cover the usage history. These checks catch syntax errors and
+      # malformed static assets elsewhere.
       - name: Syntax-check server and service worker
         run: npm run check
 

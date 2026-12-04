@@ -41,6 +41,7 @@
     --text-muted:      #898781;
     --border:          rgba(11,11,11,0.10);
     --track:           #e1e0d9;
+    --chart-line:      #2a78d6;
     --good:            #0ca30c;
     --warning:         #fab219;
     --serious:         #ec835a;
@@ -55,6 +56,7 @@
     --text-muted:      #898781;
     --border:          rgba(255,255,255,0.10);
     --track:           #2c2c2a;
+    --chart-line:      #3987e5;
     --good:            #0ca30c;
     --warning:         #fab219;
     --serious:         #ec835a;
@@ -272,6 +274,107 @@
     color: var(--text-muted);
     opacity: 0.55;
   }
+  .history {
+    margin-top: 4px;
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+  .card-compact .history {
+    margin-top: 0;
+  }
+  .history summary {
+    cursor: pointer;
+    width: fit-content;
+    padding: 6px 12px 6px 0;
+  }
+  .history-body {
+    margin-top: 2px;
+  }
+  .chart-readout {
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+  }
+  .chart-area {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 4px 8px;
+    margin-top: 6px;
+  }
+  .chart-y,
+  .chart-x {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+  }
+  .chart-y {
+    flex-direction: column;
+    align-items: flex-end;
+  }
+  .chart-x {
+    grid-column: 2;
+  }
+  .chart-plot {
+    display: block;
+    width: 100%;
+    height: 96px;
+    overflow: visible;
+    touch-action: pan-y;
+  }
+  .chart-plot path,
+  .chart-plot line {
+    fill: none;
+    vector-effect: non-scaling-stroke;
+  }
+  .chart-grid {
+    stroke: var(--track);
+    stroke-width: 1;
+  }
+  .chart-pace {
+    stroke: var(--text-muted);
+    stroke-width: 1.5;
+    stroke-dasharray: 4 4;
+  }
+  .chart-line {
+    stroke: var(--chart-line);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .chart-cursor {
+    stroke: var(--text-muted);
+    stroke-width: 1;
+    visibility: hidden;
+  }
+  .chart-latest {
+    stroke: var(--chart-line);
+    stroke-width: 6;
+    stroke-linecap: round;
+  }
+  .chart-dot {
+    stroke: var(--chart-line);
+    stroke-width: 10;
+    stroke-linecap: round;
+    visibility: hidden;
+  }
+  .chart-legend {
+    display: flex;
+    gap: 12px;
+    margin-top: 6px;
+    font-size: 11px;
+  }
+  .chart-legend span::before {
+    content: '';
+    display: inline-block;
+    width: 14px;
+    margin-right: 5px;
+    vertical-align: middle;
+    border-top: 2px solid var(--chart-line);
+  }
+  .chart-legend .legend-pace::before {
+    border-top: 2px dashed var(--text-muted);
+  }
   .error {
     background: var(--surface-1);
     border: 1px solid var(--critical);
@@ -440,18 +543,226 @@ function escapeHtml(text) {
   return String(text).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 }
 
-function compactCard({ tag, label, note }) {
+// Usage history charts. Cards are rebuilt on every poll, so which charts are open
+// and their last data live here rather than in the DOM.
+const openHistory = new Set();
+const historySpecs = new Map();
+const historyData = new Map();
+const chartHover = new Map();
+const chartPick = new Map(); // time of the reading being inspected
+
+function windowHistory(key, resetsAtIso, durationMs) {
+  const end = resetsAtIso ? new Date(resetsAtIso).getTime() : null;
+  const start = end && durationMs ? end - durationMs : null;
+  return { key, start, end, pace: start != null, resets: true };
+}
+
+// Same ids the server records history under.
+function codexMetricId(limit) {
+  return limit.window_minutes ? `${limit.kind}_${limit.window_minutes}` : limit.kind;
+}
+
+function scopedMetricId(name) {
+  return `weekly_${String(name).toLowerCase().replace(/[^a-z0-9]+/g, '_')}`;
+}
+
+function historyBlock(spec) {
+  if (!spec) return '';
+  historySpecs.set(spec.key, spec);
+  const open = openHistory.has(spec.key);
+  return `
+    <details class="history" data-key="${escapeHtml(spec.key)}"${open ? ' open' : ''}>
+      <summary>History</summary>
+      <div class="history-body">${open ? chartHtml(spec.key) : ''}</div>
+    </details>
+  `;
+}
+
+function fmtChartTime(ms, spanMs, withTime = true) {
+  const at = new Date(ms);
+  const time = at.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false });
+  if (spanMs <= 24 * 60 * 60 * 1000) return time;
+  const day = at.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  return withTime ? `${day}, ${time}` : day;
+}
+
+function nearest(readings, field, target) {
+  return readings.reduce((a, b) => (Math.abs(b[field] - target) < Math.abs(a[field] - target) ? b : a));
+}
+
+function chartHtml(key) {
+  const spec = historySpecs.get(key);
+  if (!spec.end) return 'No active window to chart.';
+  const data = historyData.get(key);
+  if (!data) return 'Loading…';
+  if (data.error) return 'Could not load history.';
+
+  const column = spec.money ? 2 : 1;
+  // Without a reset time the chart ends "now", and the browser's clock may trail the server's.
+  const segments = data.segments.map(segment => segment.filter(p =>
+    p[column] != null && (!spec.resets || p[0] <= spec.end) && (spec.start == null || p[0] >= spec.start)))
+    .filter(segment => segment.length);
+  if (!segments.length) return 'No readings in this window yet.';
+
+  const points = segments.flat();
+  const start = spec.start ?? points[0][0];
+  const end = spec.resets ? spec.end : Math.max(spec.end, points[points.length - 1][0]);
+  const span = Math.max(1, end - start);
+  const max = Math.max(...points.map(p => p[column]));
+  const fullScale = spec.money ? spec.money.limit : 100;
+  const top = fullScale == null ? Math.max(1, max * 1.1) : Math.max(fullScale, max);
+  const x = t => +(((t - start) / span) * 100).toFixed(2);
+  const y = value => +(100 - (value / top) * 100).toFixed(2);
+  const fmtValue = value => spec.money
+    ? fmtMoney(value, spec.money.currency, spec.money.decimals)
+    : `${value.toFixed(0)}%`;
+
+  // A lone reading becomes a zero-length line, which the round cap draws as a dot.
+  const line = segments.map(segment => {
+    const coords = segment.map(p => `${x(p[0])} ${y(p[column])}`);
+    return `M${coords[0]}L${(coords.length > 1 ? coords.slice(1) : coords).join(' ')}`;
+  }).join('');
+
+  const latest = points[points.length - 1];
+  const summary = `Latest ${fmtValue(latest[column])} at ${fmtChartTime(latest[0], span)}`;
+  const readings = points.map(p => ({
+    t: p[0],
+    x: x(p[0]),
+    y: y(p[column]),
+    text: `${fmtValue(p[column])} at ${fmtChartTime(p[0], span)}`,
+  }));
+  chartHover.set(key, readings);
+  const pickedAt = chartPick.get(key);
+  const picked = pickedAt >= start ? nearest(readings, 't', pickedAt) : null;
+  const newest = readings[readings.length - 1];
+  const shown = picked ? 'style="visibility:visible"' : '';
+
+  const endLabel = spec.resets
+    ? `${spec.assumed ? 'assumed reset' : 'reset'} ${fmtChartTime(end, span, span <= 8 * 24 * 60 * 60 * 1000)}`
+    : 'now';
+  const values = points.map(p => p[column]);
+  const description = `Usage history, lowest ${fmtValue(Math.min(...values))}, highest ${fmtValue(max)} since ${fmtChartTime(points[0][0], span)}. ${summary}.`;
+
+  return `
+    <div class="chart-readout" data-summary="${summary}">${picked ? picked.text : summary}</div>
+    <div class="chart-area">
+      <div class="chart-y"><span>${fmtValue(top)}</span><span>${fmtValue(0)}</span></div>
+      <svg class="chart-plot" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="${description}">
+        <path class="chart-grid" d="M0 0H100M0 50H100M0 100H100"/>
+        ${spec.pace ? `<path class="chart-pace" d="M0 100L100 ${y(fullScale)}"/>` : ''}
+        <path class="chart-line" d="${line}"/>
+        <path class="chart-latest" d="M${newest.x} ${newest.y}L${newest.x} ${newest.y}"/>
+        <line class="chart-cursor" y1="0" y2="100" ${picked ? `x1="${picked.x}" x2="${picked.x}"` : ''} ${shown}/>
+        <path class="chart-dot" ${picked ? `d="M${picked.x} ${picked.y}L${picked.x} ${picked.y}"` : ''} ${shown}/>
+      </svg>
+      <div class="chart-x"><span>${fmtChartTime(start, span, span <= 8 * 24 * 60 * 60 * 1000)}</span><span>${endLabel}</span></div>
+    </div>
+    <div class="chart-legend"><span>${spec.start == null ? 'used since the last drop' : 'used'}</span>${spec.pace ? '<span class="legend-pace">even pace</span>' : ''}</div>
+  `;
+}
+
+function paintHistory(key) {
+  document.querySelectorAll(`details.history[open][data-key="${CSS.escape(key)}"] .history-body`)
+    .forEach(body => { body.innerHTML = chartHtml(key); });
+}
+
+async function loadHistory(key) {
+  const { start } = historySpecs.get(key);
+  const range = start == null ? 'cycle=1' : `since=${start}`;
+  try {
+    const res = await fetch(`/api/history?metric=${encodeURIComponent(key)}&${range}`, { cache: 'no-store' });
+    if (!res.ok) throw new Error(`history returned ${res.status}`);
+    historyData.set(key, await res.json());
+  } catch (err) {
+    console.error('Failed to load usage history:', err);
+    if (!historyData.has(key)) historyData.set(key, { error: true });
+  }
+  paintHistory(key);
+}
+
+// `toggle` doesn't bubble, hence capture. It also fires when a re-render inserts
+// an already-open chart, which is what keeps open charts up to date.
+document.addEventListener('toggle', (event) => {
+  const details = event.target;
+  if (!details.matches('details.history') || !details.isConnected) return;
+  if (details.open) {
+    openHistory.add(details.dataset.key);
+    paintHistory(details.dataset.key);
+    loadHistory(details.dataset.key);
+  } else {
+    openHistory.delete(details.dataset.key);
+    chartPick.delete(details.dataset.key);
+  }
+}, true);
+
+function showReading(event) {
+  const plot = event.target.closest?.('.chart-plot');
+  if (!plot) return;
+  const rect = plot.getBoundingClientRect();
+  const at = ((event.clientX - rect.left) / rect.width) * 100;
+  const details = plot.closest('details.history');
+  const reading = nearest(chartHover.get(details.dataset.key), 'x', at);
+  chartPick.set(details.dataset.key, reading.t);
+  const cursor = plot.querySelector('.chart-cursor');
+  cursor.setAttribute('x1', reading.x);
+  cursor.setAttribute('x2', reading.x);
+  cursor.style.visibility = 'visible';
+  const dot = plot.querySelector('.chart-dot');
+  dot.setAttribute('d', `M${reading.x} ${reading.y}L${reading.x} ${reading.y}`);
+  dot.style.visibility = 'visible';
+  details.querySelector('.chart-readout').textContent = reading.text;
+}
+
+function clearReading(key) {
+  if (chartPick.delete(key)) paintHistory(key);
+}
+
+const plotKey = (target) => target.closest?.('.chart-plot')?.closest('details.history').dataset.key;
+
+document.addEventListener('pointermove', showReading);
+// A tapped reading stays until a tap elsewhere.
+document.addEventListener('pointerdown', (event) => {
+  const tapped = plotKey(event.target);
+  [...chartPick.keys()].filter(key => key !== tapped).forEach(clearReading);
+  showReading(event);
+});
+// The touch turned into a page scroll, so it wasn't a pick.
+document.addEventListener('pointercancel', (event) => {
+  const key = plotKey(event.target);
+  if (key) clearReading(key);
+});
+document.addEventListener('pointerout', (event) => {
+  const plot = event.target.closest?.('.chart-plot');
+  // A tap leaves immediately on touch screens; keep its reading visible there.
+  if (!plot || event.pointerType !== 'mouse' || plot.contains(event.relatedTarget)) return;
+  clearReading(plotKey(plot));
+});
+
+// Replacing the cards must not throw keyboard focus off a History toggle.
+function setCards(container, html) {
+  const focused = container.contains(document.activeElement)
+    ? document.activeElement.closest('details.history')?.dataset.key
+    : null;
+  container.innerHTML = html;
+  if (focused) {
+    container.querySelector(`details.history[data-key="${CSS.escape(focused)}"] summary`)
+      ?.focus({ preventScroll: true });
+  }
+}
+
+function compactCard({ tag, label, note, history }) {
   return `
     <div class="card card-compact">
       <div class="card-head">
         <span class="label">${label}</span>
       </div>
       <div class="note">${note}</div>
+      ${historyBlock(history)}
     </div>
   `;
 }
 
-function meterCard({ label, percent, statusText, sub, expectedPercent, note, valueText }) {
+function meterCard({ label, percent, statusText, sub, expectedPercent, note, valueText, history }) {
   const status = severityToStatus(statusText, percent);
   const color = STATUS_COLOR[status];
   const pct = Math.max(0, Math.min(100, percent));
@@ -471,6 +782,7 @@ function meterCard({ label, percent, statusText, sub, expectedPercent, note, val
       </div>
       <div class="sub">${sub}</div>
       ${noteHtml}
+      ${historyBlock(history)}
     </div>
   `;
 }
@@ -591,6 +903,7 @@ async function refresh() {
       statusText: sessionLimit?.severity,
       sub: subLine(fmtReset(sessionResetsAt), fmtPace(sessionPace)),
       expectedPercent: sessionPace,
+      history: windowHistory('session', sessionResetsAt, FIVE_HOURS_MS),
     }));
 
     const weeklyResetsAt = data.seven_day?.resets_at ?? weeklyLimit?.resets_at;
@@ -602,13 +915,15 @@ async function refresh() {
       statusText: weeklyLimit?.severity,
       sub: subLine(fmtReset(weeklyResetsAt), fmtPace(weeklyPace)),
       expectedPercent: weeklyPace,
+      history: windowHistory('weekly', weeklyResetsAt, SEVEN_DAYS_MS),
     }));
 
     // Per-model weekly caps (e.g. Fable) arrive as `weekly_scoped` limits; their
     // share of the overall weekly limit is matched by index in `weekly_scoped_shares`.
     (data.limits || []).forEach((limit, index) => {
       if (limit.kind !== 'weekly_scoped') return;
-      const name = limit.scope?.model?.display_name || limit.scope?.surface || 'Scoped';
+      const scopeName = limit.scope?.model?.display_name || limit.scope?.surface;
+      const name = scopeName || 'Scoped';
       const share = (data.weekly_scoped_shares || []).find(s => s.limit_index === index);
       const pace = expectedProgress(limit.resets_at, SEVEN_DAYS_MS);
       cards.push(render({
@@ -618,6 +933,8 @@ async function refresh() {
         statusText: limit.severity,
         sub: subLine(fmtReset(limit.resets_at), fmtPace(pace)),
         expectedPercent: pace,
+        // The server records no history for a limit it can't name.
+        history: scopeName && windowHistory(scopedMetricId(scopeName), limit.resets_at, SEVEN_DAYS_MS),
         note: share
           ? `Capped at ${share.allowance_percent_of_weekly}% of the weekly limit; ${share.used_percent_of_weekly}% of the weekly limit used so far.`
           : '',
@@ -626,11 +943,27 @@ async function refresh() {
 
     if (data.extra_usage?.is_enabled) {
       const eu = data.extra_usage;
+      const month = nextMonthBoundsUTC();
+      const monthEnd = eu.resets_at ? new Date(eu.resets_at).getTime() : month.end;
+      const creditsHistory = {
+        key: 'extra_usage',
+        start: monthEnd - (month.end - month.start),
+        end: monthEnd,
+        resets: true,
+        assumed: !eu.resets_at,
+        pace: eu.monthly_limit != null,
+        money: {
+          limit: eu.monthly_limit == null ? null : Number(eu.monthly_limit),
+          currency: eu.currency,
+          decimals: eu.decimal_places,
+        },
+      };
       if (eu.monthly_limit == null) {
         cards.push(renderNote({
           tag: '€',
           label: 'Extra usage credits',
           note: `Unlimited — spent ${fmtMoney(eu.used_credits, eu.currency, eu.decimal_places)} this month.`,
+          history: creditsHistory,
         }));
       } else if (Number(eu.monthly_limit) === 0) {
         cards.push(renderCompact({
@@ -661,12 +994,13 @@ async function refresh() {
           valueText: euValue,
           sub: subLine(resetSub, fmtPace(euPace)),
           expectedPercent: euPace,
+          history: creditsHistory,
           note: euNote,
         }));
       }
     }
 
-    claudeCardsEl.innerHTML = cards.join('');
+    setCards(claudeCardsEl, cards.join(''));
     const fetchedAt = res.headers.get('X-Data-Fetched-At');
     const stale = res.headers.get('X-Data-Stale') === 'true';
     claudeUpdatedEl.textContent = stale && fetchedAt
@@ -702,6 +1036,7 @@ async function refresh() {
           statusText: limit.severity,
           sub: subLine(fmtReset(resetsAt), fmtPace(expected)),
           expectedPercent: expected,
+          history: windowHistory(codexMetricId(limit), resetsAt, windowMs),
         });
       });
     const individualLimit = data.codex?.individual_limit;
@@ -716,11 +1051,17 @@ async function refresh() {
         percent: individualLimit.percent,
         valueText,
         sub: subLine(fmtReset(individualLimit.resets_at)),
+        // Its window length isn't reported, so there is no even-pace line.
+        history: {
+          ...windowHistory('codex_individual', individualLimit.resets_at),
+          end: individualLimit.resets_at ? new Date(individualLimit.resets_at).getTime() : Date.now(),
+          resets: Boolean(individualLimit.resets_at),
+        },
       }));
     }
 
     if (!cards.length) throw new Error('Codex returned no usable rate-limit windows');
-    codexCardsEl.innerHTML = cards.join('');
+    setCards(codexCardsEl, cards.join(''));
     codexUpdatedEl.textContent = updatedText;
     codexSection.classList.remove('hidden');
     visibleSections += 1;

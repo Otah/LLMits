@@ -16,6 +16,10 @@ the two services is available on a machine, the UI shows only that section.
   extra usage credits when enabled on the account.
 - **Codex limits** — every rate-limit window reported by the local Codex CLI
   (currently its 5-hour and 7-day windows).
+- **Usage history** — each card has a collapsed *History* chart of the current
+  window, with an even-pace line where the window and limit are known; extra
+  usage credits are charted as money (see
+  [Usage history](#usage-history)).
 - **Installable PWA** — icon set, web manifest, and a service worker with an
   offline shell fallback.
 - **Push notifications** — optional browser notifications when a limit crosses
@@ -82,12 +86,14 @@ Credentials are only ever read, never written or logged.
 | `GET` | `/` | The dashboard (static files from `public/`). |
 | `GET` | `/api/usage` | Claude usage, proxied from `https://api.anthropic.com/api/oauth/usage`. |
 | `GET` | `/api/codex/usage` | Codex rate-limit windows, via the local Codex app-server. |
+| `GET` | `/api/history?metric=…&since=…` | Recorded readings of one metric; see [Usage history](#usage-history). |
 | `GET` | `/api/vapid-public-key` | VAPID public key, used by the browser to subscribe to push. |
 | `POST` | `/api/subscribe` | Register a push subscription. |
 | `POST` | `/api/unsubscribe` | Remove a push subscription. |
 
 There is **no authentication** on the endpoints or the UI — usage percentages
-aren't considered secret, and the intended audience is `localhost`. Add auth
+aren't considered secret, and the intended audience is `localhost`. This
+includes up to 32 days of usage and extra credit spend history. Add auth
 yourself if you run this somewhere less trusted.
 
 ## Push notifications
@@ -124,6 +130,33 @@ and all git-ignored:
 - `notify-state.json` — which thresholds have already fired, so restarts don't
   re-notify.
 
+## Usage history
+
+The providers only report current usage, so the server records it: every
+successful refresh appends a line to `usage-history.jsonl` next to `server.js`
+(git-ignored). Readings older than 32 days are dropped. Charts start empty, and
+time when the server couldn't fetch usage shows as a gap (short pauses can be
+too narrow to see on weekly and monthly charts). The Codex individual limit has
+no reported window length, so its chart has no even-pace line and starts at the
+last drop in usage. If the history file can't be read at startup, it is left
+alone and history is kept in memory only; failed writes are logged.
+
+`GET /api/history` takes:
+
+- `metric` (required): `session`, `weekly`, `weekly_<model name in lower case,
+  other characters as _>`, `extra_usage`, `codex_individual`, or a Codex window
+  as `<kind>_<window_minutes>` from `/api/codex/usage` (e.g.
+  `codex_primary_300`; just `<kind>` when no window length is reported).
+- `since`: epoch **milliseconds**, default `0`; nothing older than 32 days is
+  returned.
+- `cycle=1`: only readings from the last drop in usage.
+
+It returns `{ "segments": [[[time, percent, spentCredits], …], …] }`, split
+where readings paused and thinned to about 300 points. `spentCredits` is `null`
+except for `extra_usage`, in minor units (currency and decimal places come from
+`/api/usage`); `percent` is `null` when extra credits are unlimited. An unknown
+metric returns no segments.
+
 ## Caching and rate-limit backoff
 
 Anthropic's `/api/oauth/usage` endpoint rate-limits fairly aggressively (see
@@ -155,19 +188,22 @@ stuck returning `429` for a while. To avoid making that worse, the server:
 
 ```
 server.js                    Express server, API proxy, notification logic
+history.js                   Usage history: recording, retention, chart series
+test/                        Tests for the usage history
 public/index.html            The entire no-build dashboard (HTML/CSS/JS)
 public/sw.js                 Service worker: offline shell, push handling
 public/manifest.webmanifest  PWA manifest
 public/icons/                Icon set (favicon, apple-touch, maskable)
-.github/workflows/ci.yml     Install, syntax check, boot smoke test
+.github/workflows/ci.yml     Install, tests, syntax check, boot smoke test
 ```
 
 ## Contributing
 
 See [AGENTS.md](AGENTS.md) for repository conventions. The short version: keep
 it simple — plain Node, plain HTML/CSS/JS, and existing dependencies over new
-build tooling. There is no automated test suite, so exercise the affected
-endpoint or UI path manually, and run `npm run check` before opening a PR.
+build tooling. Only the usage history has automated tests (`npm test`), so
+exercise the affected endpoint or UI path manually, and run `npm run check` and
+`npm test` before opening a PR.
 
 ## License
 

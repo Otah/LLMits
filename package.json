@@ -31,7 +31,8 @@
   "scripts": {
     "dev": "node server.js",
     "start": "node server.js",
-    "check": "node --check server.js && node --check public/sw.js"
+    "check": "node --check server.js && node --check history.js && node --check public/sw.js",
+    "test": "node --test"
   },
   "dependencies": {
     "express": "^4.21.2",
