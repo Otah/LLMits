@@ -34,7 +34,7 @@ jobs:
       - name: Test
         run: npm test
 
-      # Tests only cover the usage history. These checks catch syntax errors and
+      # Tests only cover usage history and free resets. These checks catch syntax errors and
       # malformed static assets elsewhere.
       - name: Syntax-check server and service worker
         run: npm run check
