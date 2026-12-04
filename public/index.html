@@ -176,6 +176,11 @@
     font-size: 13px;
     color: var(--text-muted);
   }
+  .resets {
+    font-size: 13px;
+    color: var(--text-secondary);
+    margin: -4px 0 12px;
+  }
   .cards {
     display: grid;
     grid-template-columns: 1fr;
@@ -396,6 +401,7 @@
         <h2>Claude Usage</h2>
         <span class="updated" id="claude-updated">loading…</span>
       </div>
+      <div class="resets hidden" id="claude-resets"></div>
       <div class="cards" id="claude-cards"></div>
     </section>
 
@@ -404,6 +410,7 @@
         <h2>Codex Usage</h2>
         <span class="updated" id="codex-updated">loading…</span>
       </div>
+      <div class="resets hidden" id="codex-resets"></div>
       <div class="cards" id="codex-cards"></div>
     </section>
 
@@ -453,10 +460,7 @@ function severityToStatus(severity, percent) {
   return 'good';
 }
 
-function fmtResetsIn(iso) {
-  if (!iso) return '';
-  const ms = new Date(iso).getTime() - Date.now();
-  if (ms <= 0) return 'resetting now';
+function fmtDuration(ms) {
   const totalMin = Math.round(ms / 60000);
   const days = Math.floor(totalMin / 1440);
   const hours = Math.floor((totalMin % 1440) / 60);
@@ -465,7 +469,13 @@ function fmtResetsIn(iso) {
   if (days) parts.push(days + 'd');
   if (hours) parts.push(hours + 'h');
   if (!days && mins) parts.push(mins + 'm');
-  return 'resets in ' + (parts.join(' ') || '<1m');
+  return parts.join(' ') || '<1m';
+}
+
+function fmtResetsIn(iso) {
+  if (!iso) return '';
+  const ms = new Date(iso).getTime() - Date.now();
+  return ms <= 0 ? 'resetting now' : `resets in ${fmtDuration(ms)}`;
 }
 
 function fmtResetsAt(iso) {
@@ -479,6 +489,31 @@ function fmtReset(iso) {
   if (!iso) return '';
   const rel = fmtResetsIn(iso);
   return new Date(iso).getTime() <= Date.now() ? rel : `${rel} (at ${fmtResetsAt(iso)})`;
+}
+
+function fmtFreeResets(resets) {
+  const text = `${resets.count} free reset${resets.count === 1 ? '' : 's'}`;
+  if (!resets.expiresAt) return text;
+  const ms = Math.max(0, Date.parse(resets.expiresAt) - Date.now());
+  const when = `in ${fmtDuration(ms)} (at ${fmtResetsAt(resets.expiresAt)})`;
+  if (resets.count === 1) return `${text} · expires ${when}`;
+  return `${text} · ${resets.expiringCount} expire${resets.expiringCount === 1 ? 's' : ''} ${when}`;
+}
+
+// Optional extra: a failure just leaves the line out.
+async function showFreeResets() {
+  let all = {};
+  try {
+    const res = await fetch('/api/resets', { cache: 'no-store' });
+    if (res.ok) all = await res.json();
+  } catch (err) {
+    console.warn('loading free resets failed:', err);
+  }
+  for (const provider of ['claude', 'codex']) {
+    const line = document.getElementById(`${provider}-resets`);
+    line.textContent = all[provider] ? fmtFreeResets(all[provider]) : '';
+    line.classList.toggle('hidden', !all[provider]);
+  }
 }
 
 function subLine(...parts) {
@@ -846,6 +881,7 @@ function updateTab(meters) {
 }
 
 async function refresh() {
+  showFreeResets();
   const errorEl = document.getElementById('error');
   const claudeSection = document.getElementById('claude-section');
   const claudeCardsEl = document.getElementById('claude-cards');
