@@ -145,7 +145,8 @@ alone and history is kept in memory only; failed writes are logged.
 
 - `metric` (required): `session`, `weekly`, `weekly_<model name in lower case,
   other characters as _>`, `extra_usage`, `codex_individual`, or a Codex window
-  as `<slot>_<minutes>` (e.g. `codex_primary_300`).
+  as `<kind>_<window_minutes>` from `/api/codex/usage` (e.g.
+  `codex_primary_300`; just `<kind>` when no window length is reported).
 - `since`: epoch **milliseconds**, default `0`; nothing older than 32 days is
   returned.
 - `cycle=1`: only readings from the last drop in usage.

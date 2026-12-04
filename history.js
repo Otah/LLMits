@@ -83,9 +83,11 @@ function createHistory(filePath) {
 
   // Usage only climbs within a cycle, so the current one starts at the last drop.
   function sinceLastDrop(readings, metric) {
+    const dropped = (before, after) =>
+      before.some((value, i) => value != null && after[i] != null && after[i] < value);
     let start = 0;
     for (let i = 1; i < readings.length; i++) {
-      if (readings[i].m[metric][0] < readings[i - 1].m[metric][0]) start = i;
+      if (dropped(readings[i - 1].m[metric], readings[i].m[metric])) start = i;
     }
     return readings.slice(start);
   }

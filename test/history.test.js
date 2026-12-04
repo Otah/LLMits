@@ -181,3 +181,14 @@ test('broken lines are reported', (t) => {
 
   assert.match(log.mock.calls[0].arguments.join(' '), /2 unreadable/);
 });
+
+test('a new cycle is also found from spent credits when there is no percent', () => {
+  const now = Date.now();
+  const history = createHistory(tempFile());
+  [900, 950, 5, 20].forEach((spent, i) => {
+    history.record([{ id: 'extra_usage', percent: null, value: spent }], now - (3 - i) * 3 * MINUTE);
+  });
+
+  const [segment] = history.series('extra_usage', 0, { sinceDrop: true });
+  assert.deepStrictEqual(segment.map((point) => point[2]), [5, 20]);
+});
