@@ -19,6 +19,12 @@ function claudeResets(block, now = Date.now()) {
   return { count: items.reduce((sum, item) => sum + item.count, 0), items };
 }
 
+// Why an answer lists no resets for a reason the operator should hear about; null when it is fine.
+function claudeResetsProblem(block) {
+  if (block?.eligible === false) return `not eligible (${block.ineligible_reason})`;
+  return Array.isArray(block?.grants) ? null : 'no readable cedar_ember block';
+}
+
 // `rateLimitResetCredits` from the Codex app-server; its list may be shorter than the count, or absent.
 function codexResets(summary) {
   if (!summary || typeof summary !== 'object') return null;
@@ -57,6 +63,8 @@ function warningPayload(provider, item, now) {
   };
 }
 
+const sending = new Set();
+
 // Announces each reset once when it gets close to expiring. `send` resolves to the number of
 // subscribers reached; `warned` maps a reset to the expiry already announced.
 async function warnExpiring(provider, resets, { warned, send, save, now = Date.now() }) {
@@ -66,12 +74,18 @@ async function warnExpiring(provider, resets, { warned, send, save, now = Date.n
   for (const item of resets?.items ?? []) {
     const key = `${provider}:${item.id}`;
     if (!(item.expiresAt > now && item.expiresAt - now <= WARN_BEFORE_MS)) continue;
-    if (warned[key] === item.expiresAt) continue;
-    // Marked before sending, so an overlapping check can't send it too.
-    warned[key] = item.expiresAt;
-    if (!(await send(warningPayload(provider, item, now)))) delete warned[key];
-    save();
+    if (warned[key] === item.expiresAt || sending.has(key)) continue;
+    sending.add(key);
+    try {
+      // Recorded only once delivered, so a restart during a stalled send can't lose the warning.
+      if (await send(warningPayload(provider, item, now))) {
+        warned[key] = item.expiresAt;
+        save();
+      }
+    } finally {
+      sending.delete(key);
+    }
   }
 }
 
-module.exports = { claudeResets, codexResets, summarize, warnExpiring };
+module.exports = { claudeResets, claudeResetsProblem, codexResets, summarize, warnExpiring };

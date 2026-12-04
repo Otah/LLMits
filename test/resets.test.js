@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { claudeResets, codexResets, summarize, warnExpiring } = require('../resets');
+const { claudeResets, claudeResetsProblem, codexResets, summarize, warnExpiring } = require('../resets');
 
 const HOUR = 60 * 60 * 1000;
 const NOW = Date.parse('2026-12-04T12:00:00Z');
@@ -137,4 +137,29 @@ test('marks of expired resets are dropped', async () => {
   ctx.warned['claude:gone'] = NOW - HOUR;
   await warnExpiring('claude', claudeAt(10), { ...ctx, now: NOW });
   assert.deepStrictEqual(Object.keys(ctx.warned), ['claude:full-reset']);
+});
+
+test('a warning is not recorded before someone is reached, so a restart mid-send cannot lose it', async () => {
+  const ctx = recorder();
+  let finish;
+  const pending = warnExpiring('claude', claudeAt(10), { ...ctx, send: () => new Promise((resolve) => { finish = resolve; }), now: NOW });
+  assert.deepStrictEqual(ctx.warned, {});
+  finish(1);
+  await pending;
+  assert.deepStrictEqual(Object.keys(ctx.warned), ['claude:full-reset']);
+});
+
+test('a failed send does not block the next attempt', async () => {
+  const ctx = recorder();
+  await assert.rejects(warnExpiring('claude', claudeAt(10), { ...ctx, send: async () => { throw new Error('boom'); }, now: NOW }));
+  await warnExpiring('claude', claudeAt(10), { ...ctx, now: NOW });
+  assert.strictEqual(ctx.sent.length, 1);
+});
+
+test('Claude: an unusable answer is explained', () => {
+  assert.strictEqual(claudeResetsProblem({ eligible: true, grants: [] }), null);
+  assert.strictEqual(claudeResetsProblem({ eligible: false, ineligible_reason: 'surface' }), 'not eligible (surface)');
+  for (const block of [undefined, null, 'x', {}, { grants: 'none' }]) {
+    assert.strictEqual(claudeResetsProblem(block), 'no readable cedar_ember block');
+  }
 });
