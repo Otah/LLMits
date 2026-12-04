@@ -20,20 +20,28 @@ function parseLine(line) {
 function createHistory(filePath) {
   let samples = [];
   let prunedAt = 0;
+  let persist = true;
 
   const toLine = (sample) => `${JSON.stringify(sample)}\n`;
 
   function prune(now) {
     samples = samples.filter((sample) => sample.t >= now - RETENTION_MS);
+    prunedAt = now;
+    if (!persist) return;
     // Write aside and rename, so a crash can't leave a half-written history.
     fs.writeFileSync(`${filePath}.tmp`, samples.map(toLine).join(''));
     fs.renameSync(`${filePath}.tmp`, filePath);
-    prunedAt = now;
   }
 
-  if (fs.existsSync(filePath)) {
+  try {
     samples = fs.readFileSync(filePath, 'utf8').split('\n').map(parseLine).filter(Boolean);
     prune(Date.now());
+  } catch (err) {
+    if (err.code !== 'ENOENT') {
+      // History is optional: keep the dashboard up and don't touch the file.
+      persist = false;
+      console.error('usage history is kept in memory only:', err.message);
+    }
   }
 
   function record(metrics, now = Date.now()) {
@@ -47,7 +55,7 @@ function createHistory(filePath) {
 
     const sample = { t: now, m };
     samples.push(sample);
-    fs.appendFileSync(filePath, toLine(sample));
+    if (persist) fs.appendFileSync(filePath, toLine(sample));
     if (now - prunedAt > DAY_MS) prune(now);
   }
 
@@ -55,13 +63,14 @@ function createHistory(filePath) {
   function series(metric, since) {
     const now = Date.now();
     const from = Math.max(since, now - RETENTION_MS);
-    const bucketMs = Math.max(1, (now - from) / MAX_POINTS);
+    const matching = samples.filter(({ t, m }) =>
+      t >= from && Object.hasOwn(m, metric) && Array.isArray(m[metric]));
+    const bucketMs = Math.max(1, (now - (matching[0]?.t ?? now)) / MAX_POINTS);
     const bucket = (t) => Math.floor((t - from) / bucketMs);
 
     const segments = [];
     let previous = null;
-    for (const { t, m } of samples) {
-      if (t < from || !Object.hasOwn(m, metric)) continue;
+    for (const { t, m } of matching) {
       const point = [t, m[metric][0], m[metric][1] ?? null];
       if (previous === null || t - previous > GAP_MS) {
         segments.push([point]);

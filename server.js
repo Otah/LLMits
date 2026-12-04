@@ -675,13 +675,18 @@ app.get('/api/codex/usage', async (req, res) => {
 });
 
 app.get('/api/history', (req, res) => {
-  const { metric, since } = req.query;
+  const { metric } = req.query;
+  const since = Number(req.query.since ?? 0);
   if (typeof metric !== 'string' || !metric) {
     res.status(400).json({ error: 'Missing metric.' });
     return;
   }
+  if (!Number.isFinite(since)) {
+    res.status(400).json({ error: 'since must be a time in epoch milliseconds.' });
+    return;
+  }
   res.set('Cache-Control', 'no-store');
-  res.json({ segments: history.series(metric, Number(since) || 0) });
+  res.json({ segments: history.series(metric, since) });
 });
 
 app.get('/api/vapid-public-key', (req, res) => {

@@ -97,3 +97,33 @@ test('inherited object keys are not metrics', () => {
 
   assert.deepStrictEqual(history.series('constructor', 0), []);
 });
+
+test('thinning follows the span that has data, not the requested one', () => {
+  const now = Date.now();
+  const history = createHistory(tempFile());
+  for (let i = 0; i < 40; i++) {
+    history.record([{ id: 'codex_individual', percent: i }], now - (39 - i) * 3 * MINUTE);
+  }
+
+  assert.strictEqual(history.series('codex_individual', 0)[0].length, 40);
+});
+
+test('a damaged entry is skipped', () => {
+  const file = tempFile();
+  const now = Date.now();
+  fs.writeFileSync(file, `${JSON.stringify({ t: now - MINUTE, m: { session: null } })}\n`);
+  const history = createHistory(file);
+  history.record([{ id: 'session', percent: 4 }], now);
+
+  assert.deepStrictEqual(history.series('session', 0), [[[now, 4, null]]]);
+});
+
+test('an unreadable history file does not stop the server and is left alone', (t) => {
+  t.mock.method(console, 'error', () => {});
+  const directory = path.dirname(tempFile());
+  const history = createHistory(directory);
+  history.record([{ id: 'session', percent: 4 }]);
+
+  assert.strictEqual(history.series('session', 0)[0].length, 1);
+  assert.ok(fs.statSync(directory).isDirectory());
+});

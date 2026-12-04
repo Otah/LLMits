@@ -275,19 +275,20 @@
     opacity: 0.55;
   }
   .history {
-    margin-top: 10px;
+    margin-top: 4px;
     font-size: 12px;
     color: var(--text-muted);
   }
   .card-compact .history {
-    margin-top: 6px;
+    margin-top: 0;
   }
   .history summary {
     cursor: pointer;
     width: fit-content;
+    padding: 6px 12px 6px 0;
   }
   .history-body {
-    margin-top: 8px;
+    margin-top: 2px;
   }
   .chart-readout {
     color: var(--text-secondary);
@@ -346,9 +347,14 @@
     stroke-width: 1;
     visibility: hidden;
   }
+  .chart-latest {
+    stroke: var(--chart-line);
+    stroke-width: 6;
+    stroke-linecap: round;
+  }
   .chart-dot {
     stroke: var(--chart-line);
-    stroke-width: 8;
+    stroke-width: 10;
     stroke-linecap: round;
     visibility: hidden;
   }
@@ -543,6 +549,7 @@ const openHistory = new Set();
 const historySpecs = new Map();
 const historyData = new Map();
 const chartHover = new Map();
+const chartPick = new Map(); // time of the reading being inspected
 
 function windowHistory(key, resetsAtIso, durationMs) {
   const end = resetsAtIso ? new Date(resetsAtIso).getTime() : null;
@@ -595,6 +602,10 @@ function sinceLastDrop(segments, column) {
   return kept;
 }
 
+function nearest(readings, field, target) {
+  return readings.reduce((a, b) => (Math.abs(b[field] - target) < Math.abs(a[field] - target) ? b : a));
+}
+
 function chartHtml(key) {
   const spec = historySpecs.get(key);
   if (!spec.end) return 'No active window to chart.';
@@ -629,30 +640,37 @@ function chartHtml(key) {
 
   const latest = points[points.length - 1];
   const summary = `Latest ${fmtValue(latest[column])} at ${fmtChartTime(latest[0], span)}`;
-  chartHover.set(key, points.map(p => ({
+  const readings = points.map(p => ({
+    t: p[0],
     x: x(p[0]),
     y: y(p[column]),
     text: `${fmtValue(p[column])} at ${fmtChartTime(p[0], span)}`,
-  })));
+  }));
+  chartHover.set(key, readings);
+  const pickedAt = chartPick.get(key);
+  const picked = pickedAt >= start ? nearest(readings, 't', pickedAt) : null;
+  const newest = readings[readings.length - 1];
+  const shown = picked ? 'style="visibility:visible"' : '';
 
   const endLabel = spec.resets
     ? `reset ${fmtChartTime(spec.end, span, span <= 8 * 24 * 60 * 60 * 1000)}`
     : 'now';
 
   return `
-    <div class="chart-readout" data-summary="${summary}">${summary}</div>
+    <div class="chart-readout" data-summary="${summary}">${picked ? picked.text : summary}</div>
     <div class="chart-area">
       <div class="chart-y"><span>${fmtValue(top)}</span><span>${fmtValue(0)}</span></div>
       <svg class="chart-plot" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="Usage history. ${summary}.">
         <path class="chart-grid" d="M0 0H100M0 50H100M0 100H100"/>
         ${spec.pace ? `<path class="chart-pace" d="M0 100L100 ${y(fullScale)}"/>` : ''}
         <path class="chart-line" d="${line}"/>
-        <line class="chart-cursor" y1="0" y2="100"/>
-        <path class="chart-dot"/>
+        <path class="chart-latest" d="M${newest.x} ${newest.y}L${newest.x} ${newest.y}"/>
+        <line class="chart-cursor" y1="0" y2="100" ${picked ? `x1="${picked.x}" x2="${picked.x}"` : ''} ${shown}/>
+        <path class="chart-dot" ${picked ? `d="M${picked.x} ${picked.y}L${picked.x} ${picked.y}"` : ''} ${shown}/>
       </svg>
       <div class="chart-x"><span>${fmtChartTime(start, span, span <= 8 * 24 * 60 * 60 * 1000)}</span><span>${endLabel}</span></div>
     </div>
-    <div class="chart-legend"><span>used</span>${spec.pace ? '<span class="legend-pace">even pace</span>' : ''}</div>
+    <div class="chart-legend"><span>${spec.start == null ? 'used since the last drop' : 'used'}</span>${spec.pace ? '<span class="legend-pace">even pace</span>' : ''}</div>
   `;
 }
 
@@ -685,6 +703,7 @@ document.addEventListener('toggle', (event) => {
     loadHistory(details.dataset.key);
   } else {
     openHistory.delete(details.dataset.key);
+    chartPick.delete(details.dataset.key);
   }
 }, true);
 
@@ -694,8 +713,8 @@ function showReading(event) {
   const rect = plot.getBoundingClientRect();
   const at = ((event.clientX - rect.left) / rect.width) * 100;
   const details = plot.closest('details.history');
-  const reading = chartHover.get(details.dataset.key)
-    .reduce((a, b) => (Math.abs(b.x - at) < Math.abs(a.x - at) ? b : a));
+  const reading = nearest(chartHover.get(details.dataset.key), 'x', at);
+  chartPick.set(details.dataset.key, reading.t);
   const cursor = plot.querySelector('.chart-cursor');
   cursor.setAttribute('x1', reading.x);
   cursor.setAttribute('x2', reading.x);
@@ -714,7 +733,9 @@ document.addEventListener('pointerout', (event) => {
   if (!plot || event.pointerType !== 'mouse' || plot.contains(event.relatedTarget)) return;
   plot.querySelector('.chart-cursor').style.visibility = 'hidden';
   plot.querySelector('.chart-dot').style.visibility = 'hidden';
-  const readout = plot.closest('details.history').querySelector('.chart-readout');
+  const details = plot.closest('details.history');
+  chartPick.delete(details.dataset.key);
+  const readout = details.querySelector('.chart-readout');
   readout.textContent = readout.dataset.summary;
 });
 

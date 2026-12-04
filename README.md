@@ -85,7 +85,7 @@ Credentials are only ever read, never written or logged.
 | `GET` | `/` | The dashboard (static files from `public/`). |
 | `GET` | `/api/usage` | Claude usage, proxied from `https://api.anthropic.com/api/oauth/usage`. |
 | `GET` | `/api/codex/usage` | Codex rate-limit windows, via the local Codex app-server. |
-| `GET` | `/api/history?metric=…&since=…` | Recorded readings of one metric (e.g. `session`, `weekly`, `extra_usage`, `codex_primary`) since an epoch-milliseconds time, split where readings paused. |
+| `GET` | `/api/history?metric=…&since=…` | Recorded readings of one metric (e.g. `session`, `weekly`, `extra_usage`, `codex_primary`) since an epoch-milliseconds time. Returns `{ segments: [[[time, percent, spentCredits], …], …] }`, split where readings paused and thinned to about 300 points; credits are in minor units and only set for `extra_usage`. |
 | `GET` | `/api/vapid-public-key` | VAPID public key, used by the browser to subscribe to push. |
 | `POST` | `/api/subscribe` | Register a push subscription. |
 | `POST` | `/api/unsubscribe` | Remove a push subscription. |
@@ -133,8 +133,11 @@ and all git-ignored:
 The providers only report current usage, so the server records it: every
 successful refresh appends a line to `usage-history.jsonl` next to `server.js`
 (git-ignored). Readings older than 32 days are dropped. Charts start empty, and
-time when the server couldn't fetch usage shows as a gap. The Codex individual
-limit has no reported window length, so its chart has no even-pace line.
+time when the server couldn't fetch usage shows as a gap (short pauses can be
+too narrow to see on weekly and monthly charts). The Codex individual limit has
+no reported window length, so its chart has no even-pace line and starts after
+the last drop in usage. If the history file can't be read or rewritten at
+startup, history is kept in memory only.
 
 ## Caching and rate-limit backoff
 
