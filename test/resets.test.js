@@ -189,3 +189,14 @@ test('resets that expire together are announced in one notification', async () =
   assert.match(ctx.sent[0].body, /^3 free resets expire in 5 hours/);
   assert.deepStrictEqual(Object.keys(ctx.warned), ['codex:a', 'codex:b', 'codex:c']);
 });
+
+test('a reset joining an announced expiry brings the notification up to the full total', async () => {
+  const ctx = recorder();
+  const expiresAt = (NOW + 5 * HOUR) / 1000;
+  const credits = (ids) => codexResets({ availableCount: ids.length, credits: ids.map((id) => ({ id, status: 'available', expiresAt })) });
+  await warnExpiring('codex', credits(['a', 'b']), { ...ctx, now: NOW });
+  await warnExpiring('codex', credits(['a', 'b', 'c']), { ...ctx, now: NOW });
+  await warnExpiring('codex', credits(['a', 'b', 'c']), { ...ctx, now: NOW });
+  assert.strictEqual(ctx.sent.length, 2);
+  assert.match(ctx.sent[1].body, /^3 free resets expire/);
+});

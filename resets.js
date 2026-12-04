@@ -85,14 +85,14 @@ async function warnExpiring(provider, resets, { warned, send, save, now = Date.n
   const keyOf = (item) => `${provider}:${item.id}`;
   const due = (resets?.items ?? []).filter((item) => item.expiresAt > now && item.expiresAt - now <= WARN_BEFORE_MS);
   for (const expiresAt of new Set(due.map((item) => item.expiresAt))) {
-    const group = due.filter((item) => item.expiresAt === expiresAt
-      && warned[keyOf(item)] !== expiresAt && !sending.has(keyOf(item)));
+    const together = due.filter((item) => item.expiresAt === expiresAt);
+    const group = together.filter((item) => warned[keyOf(item)] !== expiresAt && !sending.has(keyOf(item)));
     if (!group.length) continue;
     group.forEach((item) => sending.add(keyOf(item)));
     try {
       const ttlSeconds = Math.max(1, Math.floor((expiresAt - now) / 1000));
       // Recorded only once delivered, so a restart during a stalled send can't lose the warning.
-      if (await send(warningPayload(provider, total(group), expiresAt, now), ttlSeconds)) {
+      if (await send(warningPayload(provider, total(together), expiresAt, now), ttlSeconds)) {
         group.forEach((item) => { warned[keyOf(item)] = expiresAt; });
         save();
       }
