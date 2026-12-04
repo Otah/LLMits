@@ -233,14 +233,15 @@ function appendSentence(body, sentence) {
 }
 
 // Resolves to the number of subscribers reached.
-async function sendNotificationToAll(payload) {
+async function sendNotificationToAll(payload, ttlSeconds) {
   if (subscriptions.length === 0) return 0;
   const body = JSON.stringify(payload);
   const stillValid = [];
   let delivered = 0;
   for (const sub of subscriptions) {
     try {
-      await webpush.sendNotification(sub, body, { timeout: PUSH_TIMEOUT_MS });
+      const ttl = ttlSeconds ? { TTL: ttlSeconds } : {};
+      await webpush.sendNotification(sub, body, { timeout: PUSH_TIMEOUT_MS, ...ttl });
       stillValid.push(sub);
       delivered += 1;
     } catch (err) {
@@ -271,6 +272,7 @@ function warnFreeResets() {
 }
 
 function updateFreeResets(provider, resets) {
+  if (!resets) return; // an unknown answer must not wipe the last good one
   freeResets[provider] = { resets, fetchedAt: Date.now() };
   warnFreeResets();
 }
@@ -468,7 +470,7 @@ async function refreshClaudeResets() {
     claudeResetsLastProblem = problem;
     updateFreeResets('claude', claudeResets(block));
   } catch (err) {
-    console.error('Claude free resets request failed:', err.message);
+    console.error('Claude free resets request failed (next try in 1 h):', err.message);
   }
 }
 
@@ -789,7 +791,11 @@ setInterval(() => {
 }, CACHE_TTL_MS);
 refreshCache().catch((err) => console.error('initial refresh failed:', err.message));
 refreshCodexCache().catch((err) => console.error('initial codex refresh failed:', err.message));
+if (!CLAUDE_RESETS_ENABLED && process.env.CLAUDE_RESETS) {
+  console.error(`CLAUDE_RESETS=${process.env.CLAUDE_RESETS} is ignored; only 1 turns the Claude lookup on`);
+}
 if (CLAUDE_RESETS_ENABLED) {
+  console.log('Claude free resets lookup is on: hourly, with a Claude Code User-Agent');
   setInterval(refreshClaudeResets, CLAUDE_RESETS_INTERVAL_MS);
   refreshClaudeResets();
 }

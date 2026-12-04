@@ -1,3 +1,4 @@
+process.env.TZ = 'UTC';
 const test = require('node:test');
 const assert = require('node:assert');
 const { claudeResets, claudeResetsProblem, codexResets, summarize, warnExpiring } = require('../resets');
@@ -20,7 +21,7 @@ test('Claude: available grants are counted with the soonest expiry', () => {
     eligible: true,
     grants: [grant(), grant({ id: 'two', resets_left: 2, ends_at: iso(NOW + 10 * HOUR) })],
   }, NOW);
-  assert.deepStrictEqual(summarize(resets, NOW), { count: 3, expiresAt: iso(NOW + 10 * HOUR) });
+  assert.deepStrictEqual(summarize(resets, NOW), { count: 3, expiresAt: iso(NOW + 10 * HOUR), expiringCount: 2 });
 });
 
 test('Claude: used, paused, future, expired and malformed grants are not available', () => {
@@ -45,18 +46,18 @@ test('Claude: a missing block means unknown', () => {
 
 test('a grant without a readable end date is counted without an expiry', () => {
   const resets = claudeResets({ grants: [grant({ ends_at: 'soon' })] }, NOW);
-  assert.deepStrictEqual(summarize(resets, NOW), { count: 1, expiresAt: null });
+  assert.deepStrictEqual(summarize(resets, NOW), { count: 1, expiresAt: null, expiringCount: 0 });
 });
 
 test('Codex: the reported count wins over a shortened or absent list', () => {
   const expiresAt = (NOW + 5 * HOUR) / 1000;
   assert.deepStrictEqual(
     summarize(codexResets({ availableCount: 3, credits: [{ id: 'a', status: 'available', expiresAt }] }), NOW),
-    { count: 3, expiresAt: iso(NOW + 5 * HOUR) },
+    { count: 3, expiresAt: iso(NOW + 5 * HOUR), expiringCount: 1 },
   );
   assert.deepStrictEqual(
     summarize(codexResets({ availableCount: 2, credits: null }), NOW),
-    { count: 2, expiresAt: null },
+    { count: 2, expiresAt: null, expiringCount: 0 },
   );
   assert.strictEqual(summarize(codexResets({ availableCount: 0, credits: [] }), NOW), null);
   assert.strictEqual(codexResets(null), null);
@@ -71,16 +72,25 @@ test('Codex: redeemed credits are ignored and expired ones leave the count', () 
       { id: 'forever', status: 'available', expiresAt: null },
     ],
   });
-  assert.deepStrictEqual(summarize(resets, NOW), { count: 1, expiresAt: null });
+  assert.deepStrictEqual(summarize(resets, NOW), { count: 1, expiresAt: null, expiringCount: 0 });
+});
+
+test('an unusable answer is unknown, not zero, so the last good one is kept', () => {
+  assert.strictEqual(claudeResets({}, NOW), null);
+  assert.strictEqual(claudeResets({ grants: 'none' }, NOW), null);
+  assert.strictEqual(claudeResets({ eligible: false, ineligible_reason: 'surface', grants: [] }, NOW), null);
+  assert.strictEqual(codexResets({}), null);
 });
 
 function recorder(delivered = 1) {
   const sent = [];
+  const ttls = [];
   let saves = 0;
   return {
     sent,
+    ttls,
     warned: {},
-    send: async (payload) => { sent.push(payload); return delivered; },
+    send: async (payload, ttl) => { sent.push(payload); ttls.push(ttl); return delivered; },
     save: () => { saves += 1; },
     saves: () => saves,
   };
@@ -92,11 +102,10 @@ test('an expiry within 48 hours is announced once', async () => {
   const ctx = recorder();
   await warnExpiring('claude', claudeAt(47), { ...ctx, now: NOW });
   await warnExpiring('claude', claudeAt(47), { ...ctx, now: NOW + HOUR });
-  assert.deepStrictEqual(ctx.sent, [{
-    title: 'Claude free reset expiring',
-    body: '1 free reset expires in 47 hours. Use it in Claude before then, or it is lost.',
-    tag: 'claude-free-reset-full-reset',
-  }]);
+  assert.strictEqual(ctx.sent.length, 1);
+  assert.strictEqual(ctx.sent[0].title, 'Claude free reset expiring');
+  assert.match(ctx.sent[0].body, /^1 free reset expires in 47 hours, on Sun,? 6 Dec(,| at) 11:00 UTC\. Use it in Claude before then, or it is lost\.$/);
+  assert.strictEqual(ctx.sent[0].tag, `claude-free-reset-${NOW + 47 * HOUR}`);
   assert.ok(ctx.saves() >= 1);
 });
 
@@ -113,7 +122,8 @@ test('a moved expiry is announced again, with plural and sub-hour wording', asyn
   const ctx = recorder();
   await warnExpiring('claude', claudeAt(10), { ...ctx, now: NOW });
   await warnExpiring('claude', claudeAt(0.5, { resets_left: 2 }), { ...ctx, now: NOW });
-  assert.strictEqual(ctx.sent[1].body, '2 free resets expire in less than 1 hour. Use them in Claude before then, or they are lost.');
+  assert.match(ctx.sent[1].body, /^2 free resets expire in less than 1 hour, on .+ UTC\. Use them in Claude before then, or they are lost\.$/);
+  assert.notStrictEqual(ctx.sent[1].tag, ctx.sent[0].tag);
 });
 
 test('a warning nobody received is retried', async () => {
@@ -162,4 +172,20 @@ test('Claude: an unusable answer is explained', () => {
   for (const block of [undefined, null, 'x', {}, { grants: 'none' }]) {
     assert.strictEqual(claudeResetsProblem(block), 'no readable cedar_ember block');
   }
+});
+
+test('a push is dropped by the push service once the reset has expired', async () => {
+  const ctx = recorder();
+  await warnExpiring('claude', claudeAt(10), { ...ctx, now: NOW });
+  assert.deepStrictEqual(ctx.ttls, [10 * 3600]);
+});
+
+test('resets that expire together are announced in one notification', async () => {
+  const ctx = recorder();
+  const expiresAt = (NOW + 5 * HOUR) / 1000;
+  const resets = codexResets({ availableCount: 3, credits: ['a', 'b', 'c'].map((id) => ({ id, status: 'available', expiresAt })) });
+  await Promise.all([warnExpiring('codex', resets, { ...ctx, now: NOW }), warnExpiring('codex', resets, { ...ctx, now: NOW })]);
+  assert.strictEqual(ctx.sent.length, 1);
+  assert.match(ctx.sent[0].body, /^3 free resets expire in 5 hours/);
+  assert.deepStrictEqual(Object.keys(ctx.warned), ['codex:a', 'codex:b', 'codex:c']);
 });

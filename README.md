@@ -92,7 +92,7 @@ Credentials are only ever read, never written or logged.
 | `GET` | `/api/usage` | Claude usage, proxied from `https://api.anthropic.com/api/oauth/usage`. |
 | `GET` | `/api/codex/usage` | Codex rate-limit windows, via the local Codex app-server. |
 | `GET` | `/api/history?metric=…&since=…` | Recorded readings of one metric; see [Usage history](#usage-history). |
-| `GET` | `/api/resets` | Unused free resets: `{ "claude": { "count", "expiresAt" } \| null, "codex": … }`. |
+| `GET` | `/api/resets` | Unused free resets per provider; see [Free limit resets](#free-limit-resets). |
 | `GET` | `/api/vapid-public-key` | VAPID public key, used by the browser to subscribe to push. |
 | `POST` | `/api/subscribe` | Register a push subscription. |
 | `POST` | `/api/unsubscribe` | Remove a push subscription. |
@@ -139,10 +139,19 @@ and all git-ignored:
 ## Free limit resets
 
 Under each provider the dashboard shows its unused free limit resets, for
-example *1 free reset · expires Thu 10 Dec, 23:00*. Nothing is shown when there
-are none or they can't be read. Push subscribers get one notification per reset
-when it is within 48 hours of expiring; resets with no reported expiry are never
-announced.
+example *1 free reset · expires Thu 10 Dec, 23:00* or *3 free resets · 2 expire
+Thu 10 Dec, 23:00* (the soonest expiry and how many go then).
+
+Push subscribers are warned when resets are within 48 hours of expiring, once
+per expiry time; resets with no reported expiry are never announced. This is
+best effort: a warning is retried only if no subscriber could be reached, and it
+is based on the last good reading, so it can mention a reset used since then.
+
+`GET /api/resets` returns
+`{ "claude": { "count", "expiresAt", "expiringCount" }, "codex": … }`.
+`expiresAt` is the soonest known expiry as an ISO time, or `null`. A provider is
+`null` when there is nothing to show: no resets, lookup off or failing since the
+start, or a last good reading older than 24 hours.
 
 - **Codex** resets come with the rate limits from the Codex app-server. It may
   report a count without any expiry dates.
@@ -151,8 +160,9 @@ announced.
   `/api/oauth/usage` with an undocumented parameter and **identifies itself with
   a Claude Code `User-Agent`**, using your Claude Code token. This can stop
   working at any time; decide for yourself whether you are comfortable with it.
-  The lookup is a separate request once an hour, so a redeemed reset can stay
-  on screen that long, and the last answer is kept for at most 24 hours.
+  The lookup is a separate request once an hour (also after a failure), so a
+  redeemed reset can stay on screen that long. If lookups keep failing, the last
+  good reading is kept for at most 24 hours; the server log says why.
 
 ## Usage history
 
