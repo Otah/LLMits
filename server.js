@@ -7,6 +7,7 @@ const path = require('path');
 const webpush = require('web-push');
 const { execFile } = require('child_process');
 const { promisify } = require('util');
+const { createHistory } = require('./history');
 
 const execFileAsync = promisify(execFile);
 
@@ -26,6 +27,7 @@ const ERROR_BACKOFF_MS = 60 * 1000;
 const VAPID_PATH = path.join(__dirname, 'vapid-keys.json');
 const SUBSCRIPTIONS_PATH = path.join(__dirname, 'subscriptions.json');
 const NOTIFY_STATE_PATH = path.join(__dirname, 'notify-state.json');
+const HISTORY_PATH = path.join(__dirname, 'usage-history.jsonl');
 
 const THRESHOLDS = [
   { percent: 70, severity: 'info' },
@@ -77,6 +79,15 @@ function saveSubscriptions() {
 let notifyState = loadJSON(NOTIFY_STATE_PATH, {});
 function saveNotifyState() {
   saveJSON(NOTIFY_STATE_PATH, notifyState);
+}
+
+const history = createHistory(HISTORY_PATH);
+function recordHistory(metrics) {
+  try {
+    history.record(metrics);
+  } catch (err) {
+    console.error('recording usage history failed:', err.message);
+  }
 }
 
 function credentialsContainAccessToken(raw) {
@@ -232,7 +243,7 @@ async function sendNotificationToAll(payload) {
   }
 }
 
-function evaluateThresholds(data) {
+function claudeMetrics(data) {
   const metrics = Object.entries(extractPercents(data)).map(([id, percent]) => ({
     id,
     provider: 'claude',
@@ -251,7 +262,11 @@ function evaluateThresholds(data) {
       percent: limit.percent,
     });
   }
-  evaluateMetricThresholds(data, metrics);
+  if (data.extra_usage?.is_enabled) {
+    // Spent credits are charted as money; they exist even without a percent (unlimited).
+    metrics.find((metric) => metric.id === 'extra_usage').value = data.extra_usage.used_credits;
+  }
+  return metrics;
 }
 
 function formatNotificationTitle({ provider, label }, event = 'threshold') {
@@ -324,7 +339,7 @@ function evaluateMetricThresholds(data, metrics) {
   if (changed) saveNotifyState();
 }
 
-function evaluateCodexThresholds(data) {
+function codexMetrics(data) {
   const windows = Array.isArray(data.codex?.windows) ? data.codex.windows : [];
   const metrics = [];
 
@@ -348,7 +363,7 @@ function evaluateCodexThresholds(data) {
     });
   }
 
-  if (metrics.length) evaluateMetricThresholds(data, metrics);
+  return metrics;
 }
 
 async function refreshCache() {
@@ -381,7 +396,10 @@ async function refreshCache() {
       cache = { status: upstream.status, body, fetchedAt: Date.now() };
       lastError = null;
       try {
-        evaluateThresholds(JSON.parse(body));
+        const data = JSON.parse(body);
+        const metrics = claudeMetrics(data);
+        recordHistory(metrics);
+        evaluateMetricThresholds(data, metrics);
       } catch (err) {
         console.error('threshold evaluation failed:', err.message);
       }
@@ -583,7 +601,9 @@ async function refreshCodexCache() {
     codexCache = { status: 200, body, fetchedAt: Date.now() };
     codexLastError = null;
     try {
-      evaluateCodexThresholds(usage);
+      const metrics = codexMetrics(usage);
+      recordHistory(metrics);
+      if (metrics.length) evaluateMetricThresholds(usage, metrics);
     } catch (err) {
       console.error('codex threshold evaluation failed:', err.message);
     }
@@ -652,6 +672,16 @@ app.get('/api/codex/usage', async (req, res) => {
   } else {
     res.status(codexLastError.status).type('application/json').send(codexLastError.body);
   }
+});
+
+app.get('/api/history', (req, res) => {
+  const { metric, since } = req.query;
+  if (typeof metric !== 'string' || !metric) {
+    res.status(400).json({ error: 'Missing metric.' });
+    return;
+  }
+  res.set('Cache-Control', 'no-store');
+  res.json({ segments: history.series(metric, Number(since) || 0) });
 });
 
 app.get('/api/vapid-public-key', (req, res) => {

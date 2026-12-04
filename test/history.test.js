@@ -1,0 +1,99 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { createHistory } = require('../history');
+
+const MINUTE = 60 * 1000;
+const DAY = 24 * 60 * MINUTE;
+
+function tempFile() {
+  return path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'llmits-history-')), 'history.jsonl');
+}
+
+test('readings survive a restart', () => {
+  const file = tempFile();
+  const now = Date.now();
+  const history = createHistory(file);
+  history.record([{ id: 'session', percent: 10 }], now - 3 * MINUTE);
+  history.record([{ id: 'session', percent: 12 }], now);
+
+  assert.deepStrictEqual(createHistory(file).series('session', 0), [
+    [[now - 3 * MINUTE, 10, null], [now, 12, null]],
+  ]);
+});
+
+test('money is kept, also when there is no percent (unlimited credits)', () => {
+  const now = Date.now();
+  const history = createHistory(tempFile());
+  history.record([{ id: 'extra_usage', percent: null, value: 1250 }], now);
+
+  assert.deepStrictEqual(history.series('extra_usage', 0), [[[now, null, 1250]]]);
+});
+
+test('metrics without any number are not recorded', () => {
+  const file = tempFile();
+  const history = createHistory(file);
+  history.record([{ id: 'extra_usage', percent: null }]);
+
+  assert.deepStrictEqual(history.series('extra_usage', 0), []);
+  assert.strictEqual(fs.existsSync(file), false);
+});
+
+test('a pause in readings splits the series', () => {
+  const now = Date.now();
+  const history = createHistory(tempFile());
+  history.record([{ id: 'weekly', percent: 1 }], now - 60 * MINUTE);
+  history.record([{ id: 'weekly', percent: 2 }], now - 57 * MINUTE);
+  history.record([{ id: 'weekly', percent: 5 }], now);
+
+  assert.deepStrictEqual(history.series('weekly', 0).map((s) => s.map((p) => p[1])), [[1, 2], [5]]);
+});
+
+test('series only returns readings since the window start', () => {
+  const now = Date.now();
+  const history = createHistory(tempFile());
+  history.record([{ id: 'session', percent: 90 }], now - 6 * MINUTE);
+  history.record([{ id: 'session', percent: 1 }], now - 3 * MINUTE);
+
+  assert.deepStrictEqual(history.series('session', now - 4 * MINUTE), [[[now - 3 * MINUTE, 1, null]]]);
+});
+
+test('long ranges are thinned but keep the first and latest reading', () => {
+  const now = Date.now();
+  const history = createHistory(tempFile());
+  const count = 2000;
+  for (let i = 0; i < count; i++) {
+    history.record([{ id: 'weekly', percent: i }], now - (count - 1 - i) * 3 * MINUTE);
+  }
+
+  const [segment, ...rest] = history.series('weekly', now - (count - 1) * 3 * MINUTE);
+  assert.strictEqual(rest.length, 0);
+  assert.ok(segment.length <= 302, `got ${segment.length} points`);
+  assert.strictEqual(segment[0][1], 0);
+  assert.strictEqual(segment.at(-1)[1], count - 1);
+});
+
+test('old and broken lines are dropped on start', () => {
+  const file = tempFile();
+  const now = Date.now();
+  fs.writeFileSync(file, [
+    JSON.stringify({ t: now - 40 * DAY, m: { weekly: [1] } }),
+    JSON.stringify({ t: now - DAY, m: { weekly: [2] } }),
+    '{"t":123,"m":',
+  ].join('\n'));
+
+  const history = createHistory(file);
+  history.record([{ id: 'weekly', percent: 3 }], now);
+
+  const lines = fs.readFileSync(file, 'utf8').trim().split('\n').map(JSON.parse);
+  assert.deepStrictEqual(lines.map((l) => l.m.weekly[0]), [2, 3]);
+});
+
+test('inherited object keys are not metrics', () => {
+  const history = createHistory(tempFile());
+  history.record([{ id: 'weekly', percent: 3 }]);
+
+  assert.deepStrictEqual(history.series('constructor', 0), []);
+});
