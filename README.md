@@ -139,8 +139,8 @@ and all git-ignored:
 ## Free limit resets
 
 Under each provider the dashboard shows its unused free limit resets, for
-example *1 free reset · expires Thu 10 Dec, 23:00* or *3 free resets · 2 expire
-Thu 10 Dec, 23:00* (the soonest expiry and how many go then).
+example *1 free reset · expires in 5d 22h (at Thu 23:00)* or *3 free resets · 2
+expire in 5d 22h (at Thu 23:00)* (the soonest expiry and how many go then).
 
 Push subscribers are warned when resets are within 48 hours of expiring, once
 per expiry time; resets with no reported expiry are never announced. This is

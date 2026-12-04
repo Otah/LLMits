@@ -460,10 +460,7 @@ function severityToStatus(severity, percent) {
   return 'good';
 }
 
-function fmtResetsIn(iso) {
-  if (!iso) return '';
-  const ms = new Date(iso).getTime() - Date.now();
-  if (ms <= 0) return 'resetting now';
+function fmtDuration(ms) {
   const totalMin = Math.round(ms / 60000);
   const days = Math.floor(totalMin / 1440);
   const hours = Math.floor((totalMin % 1440) / 60);
@@ -472,7 +469,13 @@ function fmtResetsIn(iso) {
   if (days) parts.push(days + 'd');
   if (hours) parts.push(hours + 'h');
   if (!days && mins) parts.push(mins + 'm');
-  return 'resets in ' + (parts.join(' ') || '<1m');
+  return parts.join(' ') || '<1m';
+}
+
+function fmtResetsIn(iso) {
+  if (!iso) return '';
+  const ms = new Date(iso).getTime() - Date.now();
+  return ms <= 0 ? 'resetting now' : `resets in ${fmtDuration(ms)}`;
 }
 
 function fmtResetsAt(iso) {
@@ -491,11 +494,10 @@ function fmtReset(iso) {
 function fmtFreeResets(resets) {
   const text = `${resets.count} free reset${resets.count === 1 ? '' : 's'}`;
   if (!resets.expiresAt) return text;
-  const at = new Date(resets.expiresAt).toLocaleString('en-GB', {
-    weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false,
-  });
-  if (resets.count === 1) return `${text} · expires ${at}`;
-  return `${text} · ${resets.expiringCount} expire${resets.expiringCount === 1 ? 's' : ''} ${at}`;
+  const ms = Math.max(0, Date.parse(resets.expiresAt) - Date.now());
+  const when = `in ${fmtDuration(ms)} (at ${fmtResetsAt(resets.expiresAt)})`;
+  if (resets.count === 1) return `${text} · expires ${when}`;
+  return `${text} · ${resets.expiringCount} expire${resets.expiringCount === 1 ? 's' : ''} ${when}`;
 }
 
 // Optional extra: a failure just leaves the line out.
