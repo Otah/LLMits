@@ -17,7 +17,8 @@ the two services is available on a machine, the UI shows only that section.
 - **Codex limits** — every rate-limit window reported by the local Codex CLI
   (currently its 5-hour and 7-day windows).
 - **Usage history** — each card has a collapsed *History* chart of the current
-  window with an even-pace line; extra usage credits are charted as money (see
+  window, with an even-pace line where the window and limit are known; extra
+  usage credits are charted as money (see
   [Usage history](#usage-history)).
 - **Installable PWA** — icon set, web manifest, and a service worker with an
   offline shell fallback.
@@ -176,7 +177,7 @@ public/index.html            The entire no-build dashboard (HTML/CSS/JS)
 public/sw.js                 Service worker: offline shell, push handling
 public/manifest.webmanifest  PWA manifest
 public/icons/                Icon set (favicon, apple-touch, maskable)
-.github/workflows/ci.yml     Install, syntax check, boot smoke test
+.github/workflows/ci.yml     Install, tests, syntax check, boot smoke test
 ```
 
 ## Contributing
