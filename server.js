@@ -966,6 +966,18 @@ function parseAgyUsageOutput(stdout) {
     throw new Error('Antigravity CLI (agy usage) returned no usable quota data.');
   }
 
+  // Keep pools in the order agy reports them, but order shorter windows (5h)
+  // before longer windows (7d) within each pool to match Claude and Codex.
+  const poolOrder = new Map();
+  for (const model of models) {
+    if (!poolOrder.has(model.pool)) poolOrder.set(model.pool, poolOrder.size);
+  }
+  models.sort((a, b) => {
+    const poolDiff = poolOrder.get(a.pool) - poolOrder.get(b.pool);
+    if (poolDiff !== 0) return poolDiff;
+    return (a.window_minutes ?? Infinity) - (b.window_minutes ?? Infinity);
+  });
+
   return {
     limits: models,
     antigravity: {
