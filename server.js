@@ -2,6 +2,8 @@ const express = require('express');
 const { spawn } = require('child_process');
 const crypto = require('crypto');
 const fs = require('fs');
+const http = require('http');
+const https = require('https');
 const os = require('os');
 const path = require('path');
 const webpush = require('web-push');
@@ -47,6 +49,7 @@ const THRESHOLDS = [
 const PROVIDER_LABELS = {
   claude: 'Claude',
   codex: 'Codex',
+  antigravity: 'Antigravity',
 };
 
 const CLAUDE_METRIC_LABELS = {
@@ -156,6 +159,8 @@ let codexCache = null; // { status, body, fetchedAt } — last successful Codex 
 let codexLastError = null; // { status, body, attemptedAt } — most recent failed Codex attempt
 const freeResets = { claude: null, codex: null }; // { resets, fetchedAt } — last successful reading
 let claudeResetsLastProblem = null;
+let antigravityCache = null; // { status, body, fetchedAt } — last successful Antigravity response
+let antigravityLastError = null; // { status, body, attemptedAt } — most recent failed Antigravity attempt
 
 function extractPercents(data) {
   const limitsByKind = Object.fromEntries((data.limits || []).map((l) => [l.kind, l]));
@@ -396,6 +401,33 @@ function codexMetrics(data) {
       provider: 'codex',
       label: 'individual limit',
       percent: individualLimit.percent,
+    });
+  }
+
+  return metrics;
+}
+
+function antigravityMetrics(data) {
+  const models = Array.isArray(data.antigravity?.models) ? data.antigravity.models : [];
+  const metrics = [];
+
+  for (const model of models) {
+    if (!model?.kind || !Number.isFinite(model.percent)) continue;
+    metrics.push({
+      id: model.kind,
+      provider: 'antigravity',
+      label: model.label || model.kind,
+      percent: model.percent,
+    });
+  }
+
+  const promptCredits = data.antigravity?.prompt_credits;
+  if (promptCredits && Number.isFinite(promptCredits.percent)) {
+    metrics.push({
+      id: 'antigravity_prompt_credits',
+      provider: 'antigravity',
+      label: 'prompt credits',
+      percent: promptCredits.percent,
     });
   }
 
@@ -675,6 +707,439 @@ async function refreshCodexCache() {
   }
 }
 
+function extractCliFlag(command, flagName) {
+  const match = command.match(new RegExp(`(?:^|\\s)--${flagName}(?:=|\\s+)([^\\s"']+|"[^"]*"|'[^']*')`));
+  if (!match) return null;
+  return match[1].replace(/^(['"])(.*)\1$/, '$2');
+}
+
+function isAntigravityLanguageServer(command) {
+  const lower = command.toLowerCase();
+  if (!lower.includes('language_server')) return false;
+  const appDataDir = extractCliFlag(command, 'app_data_dir');
+  if (appDataDir && appDataDir.toLowerCase() === 'antigravity') return true;
+  return /[/\\]antigravity[/\\]/.test(lower);
+}
+
+async function detectAntigravityProcess() {
+  const { stdout } = await execFileAsync('ps', ['-ax', '-o', 'pid=,command='], {
+    timeout: 5000,
+    maxBuffer: 4 * 1024 * 1024,
+  });
+
+  for (const line of stdout.split(/\r?\n/)) {
+    const match = line.trim().match(/^(\d+)\s+(.+)$/);
+    if (!match) continue;
+    const pid = Number(match[1]);
+    const command = match[2];
+    if (!Number.isFinite(pid) || !isAntigravityLanguageServer(command)) continue;
+
+    const csrfToken = extractCliFlag(command, 'csrf_token');
+    if (!csrfToken) continue;
+
+    const httpsPort = Number(extractCliFlag(command, 'https_server_port'));
+    const extensionPort = Number(extractCliFlag(command, 'extension_server_port'));
+    return {
+      pid,
+      csrfToken,
+      httpsPort: Number.isInteger(httpsPort) && httpsPort > 0 ? httpsPort : null,
+      extensionPort: Number.isInteger(extensionPort) && extensionPort > 0 ? extensionPort : null,
+    };
+  }
+
+  const err = new Error('Antigravity language server was not found on the server.');
+  err.code = 'ENOENT';
+  throw err;
+}
+
+function parseLsofListeningPorts(stdout) {
+  const ports = new Set();
+  for (const line of stdout.split(/\r?\n/)) {
+    if (!line.includes('(LISTEN)')) continue;
+    const match = line.match(/(?:127\.0\.0\.1|localhost|\[::1\]|\*|0\.0\.0\.0|\[::\]):(\d+)\s+\(LISTEN\)/);
+    if (match) {
+      const port = Number(match[1]);
+      if (Number.isInteger(port) && port > 0) ports.add(port);
+    }
+  }
+  return Array.from(ports);
+}
+
+function parseSsListeningPorts(stdout, pid) {
+  const ports = new Set();
+  const pidPattern = new RegExp(`pid=${pid}(?:,|\\)|$)`);
+  for (const line of stdout.split(/\r?\n/)) {
+    if (!pidPattern.test(line)) continue;
+    const match = line.match(/(?:127\.0\.0\.1|\[::1\]|\*|0\.0\.0\.0|\[::\]):(\d+)\s/);
+    if (match) {
+      const port = Number(match[1]);
+      if (Number.isInteger(port) && port > 0) ports.add(port);
+    }
+  }
+  return Array.from(ports);
+}
+
+async function discoverAntigravityPorts(procInfo) {
+  const ordered = [];
+  const addPort = (port) => {
+    if (Number.isInteger(port) && port > 0 && !ordered.includes(port)) ordered.push(port);
+  };
+
+  addPort(procInfo.httpsPort);
+
+  if (process.platform === 'linux') {
+    try {
+      const { stdout } = await execFileAsync('ss', ['-tlnp'], { timeout: 5000 });
+      for (const port of parseSsListeningPorts(stdout, procInfo.pid)) addPort(port);
+    } catch (err) {
+      // Fall through to lsof if ss is unavailable.
+    }
+  }
+
+  if (ordered.length === 0 || process.platform === 'darwin') {
+    try {
+      const { stdout } = await execFileAsync(
+        'lsof',
+        ['-nP', '-iTCP', '-sTCP:LISTEN', '-a', '-p', String(procInfo.pid)],
+        { timeout: 5000 },
+      );
+      for (const port of parseLsofListeningPorts(stdout)) addPort(port);
+    } catch (err) {
+      // Extension port fallback below may still work.
+    }
+  }
+
+  addPort(procInfo.extensionPort);
+  return ordered;
+}
+
+function antigravityConnectRequest({ protocol, port, endpoint, csrfToken, payload, timeoutMs = 3000 }) {
+  return new Promise((resolve, reject) => {
+    const body = JSON.stringify(payload);
+    const transport = protocol === 'https' ? https : http;
+    const options = {
+      hostname: '127.0.0.1',
+      port,
+      path: endpoint,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Content-Length': Buffer.byteLength(body),
+        'Connect-Protocol-Version': '1',
+        'X-Codeium-Csrf-Token': csrfToken,
+      },
+      timeout: timeoutMs,
+    };
+    if (protocol === 'https') options.rejectUnauthorized = false;
+
+    const req = transport.request(options, (res) => {
+      let data = '';
+      res.setEncoding('utf8');
+      res.on('data', (chunk) => {
+        data += chunk;
+      });
+      res.on('end', () => {
+        if (res.statusCode < 200 || res.statusCode >= 300) {
+          reject(new Error(`Antigravity RPC ${endpoint} returned HTTP ${res.statusCode}.`));
+          return;
+        }
+        try {
+          resolve(JSON.parse(data));
+        } catch (err) {
+          reject(new Error(`Antigravity RPC ${endpoint} returned invalid JSON.`));
+        }
+      });
+    });
+
+    req.on('timeout', () => {
+      req.destroy(new Error(`Antigravity RPC ${endpoint} timed out.`));
+    });
+    req.on('error', reject);
+    req.write(body);
+    req.end();
+  });
+}
+
+async function queryAntigravityRpc(endpoint) {
+  const procInfo = await detectAntigravityProcess();
+  const ports = await discoverAntigravityPorts(procInfo);
+  if (!ports.length) {
+    throw new Error('Could not find a listening port for the Antigravity language server.');
+  }
+
+  const payload = {
+    metadata: {
+      ideName: 'antigravity',
+      extensionName: 'antigravity',
+      ideVersion: 'unknown',
+      locale: 'en',
+    },
+  };
+
+  let lastErr = null;
+  for (const port of ports) {
+    const protocols = port === procInfo.extensionPort && port !== procInfo.httpsPort
+      ? ['http', 'https']
+      : ['https', 'http'];
+    for (const protocol of protocols) {
+      try {
+        return await antigravityConnectRequest({
+          protocol,
+          port,
+          endpoint,
+          csrfToken: procInfo.csrfToken,
+          payload,
+        });
+      } catch (err) {
+        lastErr = err;
+      }
+    }
+  }
+
+  throw lastErr || new Error('Failed to connect to the Antigravity language server.');
+}
+
+function antigravityResetToIso(resetTime) {
+  if (!resetTime || typeof resetTime !== 'string') return null;
+  const reset = new Date(resetTime);
+  if (Number.isNaN(reset.getTime()) || reset.getTime() <= 0) return null;
+  return reset.toISOString();
+}
+
+function antigravityWindowMinutes(windowLabel) {
+  const text = String(windowLabel || '');
+  if (/five\s+hour|5[\s-]*hour|\b5h\b/i.test(text)) return 5 * 60;
+  if (/weekly|seven\s+day|7[\s-]*day|\b7d\b/i.test(text)) return 7 * 24 * 60;
+  const dayMatch = text.match(/(\d+)\s*-?\s*day/i);
+  if (dayMatch) return Number(dayMatch[1]) * 24 * 60;
+  const hourMatch = text.match(/(\d+)\s*-?\s*hour/i);
+  if (hourMatch) return Number(hourMatch[1]) * 60;
+  return null;
+}
+
+function antigravityWindowDisplay(windowLabel, windowMinutes) {
+  if (windowMinutes === 5 * 60) return '5-hour limit';
+  if (windowMinutes === 7 * 24 * 60) return 'Weekly limit (7 days)';
+  return String(windowLabel || '')
+    .replace(/\s+remaining\s*$/i, '')
+    .trim() || 'Quota';
+}
+
+function parseAgyUsageOutput(stdout) {
+  const seenKinds = new Set();
+  const models = [];
+
+  for (const rawLine of String(stdout || '').split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line) continue;
+    const cols = line.split('\t').map((col) => col.trim());
+    if (cols.length < 3) continue;
+
+    const [pool, windowLabel, remainingText, resetTime] = cols;
+    const pctMatch = remainingText.match(/(\d+(?:\.\d+)?)\s*%/);
+    if (!pool || !pctMatch) continue;
+
+    const remainingPercent = Math.max(0, Math.min(100, Number(pctMatch[1])));
+    const percent = Math.round((100 - remainingPercent) * 10) / 10;
+    const windowMinutes = antigravityWindowMinutes(windowLabel);
+    const windowDisplay = antigravityWindowDisplay(windowLabel, windowMinutes);
+    const label = `${pool} — ${windowDisplay}`;
+    const kind = `antigravity_${antigravitySlug(`${pool}_${windowDisplay}`)}`;
+    if (seenKinds.has(kind)) continue;
+    seenKinds.add(kind);
+
+    const severity = percent >= 95 ? 'critical' : percent >= 85 ? 'serious' : percent >= 70 ? 'warning' : 'normal';
+    models.push({
+      kind,
+      model_id: pool,
+      pool,
+      label,
+      percent,
+      remaining_percent: Math.round(remainingPercent * 10) / 10,
+      severity,
+      resets_at: antigravityResetToIso(resetTime),
+      window_minutes: windowMinutes,
+    });
+  }
+
+  if (!models.length) {
+    throw new Error('Antigravity CLI (agy usage) returned no usable quota data.');
+  }
+
+  return {
+    limits: models,
+    antigravity: {
+      source: 'cli',
+      plan_name: null,
+      models,
+      prompt_credits: null,
+    },
+  };
+}
+
+async function fetchAntigravityCliUsage() {
+  const { stdout } = await execFileAsync('agy', ['usage'], {
+    timeout: 15000,
+    maxBuffer: 1024 * 1024,
+  });
+  return parseAgyUsageOutput(stdout);
+}
+
+function antigravitySlug(text) {
+  return String(text || 'model')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '') || 'model';
+}
+
+function antigravityModelToUsage(config) {
+  if (!config || typeof config !== 'object' || !config.quotaInfo || typeof config.quotaInfo !== 'object') {
+    return null;
+  }
+
+  const quota = config.quotaInfo;
+  const resetsAt = antigravityResetToIso(quota.resetTime);
+  let remainingFraction = null;
+  if (Number.isFinite(quota.remainingFraction)) {
+    remainingFraction = Math.max(0, Math.min(1, quota.remainingFraction));
+  } else if (resetsAt) {
+    // Proto3 JSON omits zero-valued floats; a present resetTime with no remainingFraction means 0% remaining.
+    remainingFraction = 0;
+  } else {
+    return null;
+  }
+
+  const label = String(config.label || config.modelOrAlias?.model || config.modelOrAlias?.alias || '').trim();
+  if (!label) return null;
+
+  const percent = Math.round((1 - remainingFraction) * 1000) / 10;
+  const severity = percent >= 95 ? 'critical' : percent >= 85 ? 'serious' : percent >= 70 ? 'warning' : 'normal';
+  const modelId = config.modelOrAlias?.model || config.modelOrAlias?.alias || label;
+
+  return {
+    kind: `antigravity_${antigravitySlug(label)}`,
+    model_id: modelId,
+    label,
+    percent,
+    remaining_percent: Math.round(remainingFraction * 1000) / 10,
+    severity,
+    resets_at: resetsAt,
+  };
+}
+
+function antigravityPromptCreditsToUsage(planStatus) {
+  if (!planStatus || typeof planStatus !== 'object') return null;
+  const limit = Number(planStatus.planInfo?.monthlyPromptCredits);
+  const available = Number(planStatus.availablePromptCredits);
+  if (!Number.isFinite(limit) || limit <= 0 || !Number.isFinite(available)) return null;
+
+  const clampedAvailable = Math.max(0, Math.min(limit, available));
+  const used = Math.max(0, limit - clampedAvailable);
+  const percent = Math.max(0, Math.min(100, (used / limit) * 100));
+
+  return {
+    limit,
+    used,
+    available: clampedAvailable,
+    percent: Math.round(percent * 10) / 10,
+  };
+}
+
+function antigravityStatusToUsage(statusResult, commandResult = null) {
+  const userStatus = statusResult?.userStatus || {};
+  const rawConfigs = userStatus.cascadeModelConfigData?.clientModelConfigs
+    || commandResult?.clientModelConfigs
+    || [];
+
+  const seenKinds = new Set();
+  const models = [];
+  for (const config of rawConfigs) {
+    const model = antigravityModelToUsage(config);
+    if (!model || seenKinds.has(model.kind)) continue;
+    seenKinds.add(model.kind);
+    models.push(model);
+  }
+
+  const promptCredits = antigravityPromptCreditsToUsage(userStatus.planStatus);
+  if (!models.length && !promptCredits) {
+    throw new Error('Antigravity returned no usable quota data.');
+  }
+
+  const planName = userStatus.planStatus?.planInfo?.planDisplayName
+    || userStatus.planStatus?.planInfo?.displayName
+    || userStatus.planStatus?.planInfo?.planName
+    || userStatus.userTier?.name
+    || null;
+
+  return {
+    limits: models,
+    antigravity: {
+      plan_name: planName,
+      models,
+      prompt_credits: promptCredits,
+    },
+  };
+}
+
+async function fetchAntigravityLanguageServerUsage() {
+  const statusResult = await queryAntigravityRpc('/exa.language_server_pb.LanguageServerService/GetUserStatus');
+  const configs = statusResult?.userStatus?.cascadeModelConfigData?.clientModelConfigs;
+  if (Array.isArray(configs) && configs.length > 0) {
+    return antigravityStatusToUsage(statusResult);
+  }
+
+  let commandResult = null;
+  try {
+    commandResult = await queryAntigravityRpc('/exa.language_server_pb.LanguageServerService/GetCommandModelConfigs');
+  } catch (err) {
+    // Keep statusResult so prompt credits (if present) still work.
+  }
+  return antigravityStatusToUsage(statusResult, commandResult);
+}
+
+async function fetchAntigravityUsage() {
+  let cliError = null;
+  try {
+    return await fetchAntigravityCliUsage();
+  } catch (err) {
+    cliError = err;
+  }
+
+  try {
+    return await fetchAntigravityLanguageServerUsage();
+  } catch (lsError) {
+    if (cliError.code === 'ENOENT' && lsError.code === 'ENOENT') {
+      const err = new Error('Antigravity CLI (agy) and language server were not found on the server.');
+      err.code = 'ENOENT';
+      throw err;
+    }
+    throw cliError.code !== 'ENOENT' ? cliError : lsError;
+  }
+}
+
+async function refreshAntigravityCache() {
+  try {
+    const usage = await fetchAntigravityUsage();
+    const body = JSON.stringify(usage);
+    antigravityCache = { status: 200, body, fetchedAt: Date.now() };
+    antigravityLastError = null;
+    try {
+      const metrics = antigravityMetrics(usage);
+      recordHistory(metrics);
+      if (metrics.length) evaluateMetricThresholds(usage, metrics);
+    } catch (err) {
+      console.error('antigravity threshold evaluation failed:', err.message);
+    }
+  } catch (err) {
+    const status = err.code === 'ENOENT' ? 404 : 502;
+    antigravityLastError = {
+      status,
+      body: JSON.stringify({ error: err.message }),
+      attemptedAt: Date.now(),
+    };
+  }
+}
+
 app.get('/api/usage', async (req, res) => {
   function cacheIsUsable() {
     return cache && Date.now() - cache.fetchedAt < MAX_CACHE_AGE_MS;
@@ -729,6 +1194,26 @@ app.get('/api/codex/usage', async (req, res) => {
     res.status(codexCache.status).type('application/json').send(codexCache.body);
   } else {
     res.status(codexLastError.status).type('application/json').send(codexLastError.body);
+  }
+});
+
+app.get('/api/antigravity/usage', async (req, res) => {
+  if (antigravityCache && Date.now() - antigravityCache.fetchedAt < CACHE_TTL_MS) {
+    res.status(antigravityCache.status).type('application/json').send(antigravityCache.body);
+    return;
+  }
+
+  if (antigravityLastError && Date.now() - antigravityLastError.attemptedAt < ERROR_BACKOFF_MS) {
+    res.status(antigravityLastError.status).type('application/json').send(antigravityLastError.body);
+    return;
+  }
+
+  await refreshAntigravityCache();
+
+  if (antigravityCache && Date.now() - antigravityCache.fetchedAt < CACHE_TTL_MS) {
+    res.status(antigravityCache.status).type('application/json').send(antigravityCache.body);
+  } else {
+    res.status(antigravityLastError.status).type('application/json').send(antigravityLastError.body);
   }
 });
 
@@ -787,10 +1272,12 @@ app.listen(PORT, () => {
 setInterval(() => {
   refreshCache().catch((err) => console.error('background refresh failed:', err.message));
   refreshCodexCache().catch((err) => console.error('background codex refresh failed:', err.message));
+  refreshAntigravityCache().catch((err) => console.error('background antigravity refresh failed:', err.message));
   warnFreeResets();
 }, CACHE_TTL_MS);
 refreshCache().catch((err) => console.error('initial refresh failed:', err.message));
 refreshCodexCache().catch((err) => console.error('initial codex refresh failed:', err.message));
+refreshAntigravityCache().catch((err) => console.error('initial antigravity refresh failed:', err.message));
 if (!CLAUDE_RESETS_ENABLED && process.env.CLAUDE_RESETS) {
   console.error(`CLAUDE_RESETS=${process.env.CLAUDE_RESETS} is ignored; only 1 turns the Claude lookup on`);
 }

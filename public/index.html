@@ -414,6 +414,14 @@
       <div class="cards" id="codex-cards"></div>
     </section>
 
+    <section class="usage-section hidden" id="antigravity-section">
+      <div class="section-head">
+        <h2>Antigravity Usage</h2>
+        <span class="updated" id="antigravity-updated">loading…</span>
+      </div>
+      <div class="cards" id="antigravity-cards"></div>
+    </section>
+
     <div class="actions-row">
       <button id="theme-btn" class="btn theme-btn" type="button"></button>
       <button id="notify-btn" class="btn">Enable notifications</button>
@@ -538,7 +546,25 @@ function fmtCount(value) {
 const FIVE_HOURS_MS = 5 * 60 * 60 * 1000;
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 const requestedProvider = new URLSearchParams(window.location.search).get('filter')?.toLowerCase();
-const providerFilter = ['claude', 'codex'].includes(requestedProvider) ? requestedProvider : null;
+const normalizedProvider = requestedProvider === 'google' ? 'antigravity' : requestedProvider;
+const providerFilter = ['claude', 'codex', 'antigravity'].includes(normalizedProvider) ? normalizedProvider : null;
+
+function isProviderEnabled(provider) {
+  return !providerFilter || providerFilter === provider;
+}
+
+function antigravityModelTag(model) {
+  const duration = fmtWindowDuration(model?.window_minutes);
+  const base = String(model?.pool || model?.label || '').trim();
+  if (!base) return duration || 'ag';
+  const cleaned = base
+    .replace(/\s*\([^)]*\)\s*/g, ' ')
+    .replace(/\s+models?\b/ig, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const shortBase = cleaned.length <= 10 ? cleaned : cleaned.split(' ')[0];
+  return duration ? `${shortBase} ${duration}` : shortBase;
+}
 
 // Where usage "should" be right now if it were consumed evenly across the
 // window, given only the reset time (the API doesn't expose the window's
@@ -889,11 +915,15 @@ async function refresh() {
   const codexSection = document.getElementById('codex-section');
   const codexCardsEl = document.getElementById('codex-cards');
   const codexUpdatedEl = document.getElementById('codex-updated');
+  const antigravitySection = document.getElementById('antigravity-section');
+  const antigravityCardsEl = document.getElementById('antigravity-cards');
+  const antigravityUpdatedEl = document.getElementById('antigravity-updated');
   const updatedText = 'updated ' + new Date().toLocaleTimeString('en-US');
 
   const results = await Promise.allSettled([
-    providerFilter === 'codex' ? Promise.resolve(null) : fetch('/api/usage', { cache: 'no-store' }),
-    providerFilter === 'claude' ? Promise.resolve(null) : fetch('/api/codex/usage', { cache: 'no-store' }),
+    isProviderEnabled('claude') ? fetch('/api/usage', { cache: 'no-store' }) : Promise.resolve(null),
+    isProviderEnabled('codex') ? fetch('/api/codex/usage', { cache: 'no-store' }) : Promise.resolve(null),
+    isProviderEnabled('antigravity') ? fetch('/api/antigravity/usage', { cache: 'no-store' }) : Promise.resolve(null),
   ]);
 
   let visibleSections = 0;
@@ -918,7 +948,7 @@ async function refresh() {
     return compactCard(opts);
   }
 
-  if (providerFilter !== 'codex') try {
+  if (isProviderEnabled('claude')) try {
     const res = results[0].status === 'fulfilled' ? results[0].value : null;
     if (!res) throw results[0].reason;
     const data = await res.json();
@@ -1050,7 +1080,7 @@ async function refresh() {
     lastError = err;
   }
 
-  if (providerFilter !== 'claude') try {
+  if (isProviderEnabled('codex')) try {
     const res = results[1].status === 'fulfilled' ? results[1].value : null;
     if (!res) throw results[1].reason;
     const data = await res.json();
@@ -1104,6 +1134,63 @@ async function refresh() {
   } catch (err) {
     codexSection.classList.add('hidden');
     codexCardsEl.innerHTML = '';
+    lastError = err;
+  }
+
+  if (isProviderEnabled('antigravity')) try {
+    const res = results[2].status === 'fulfilled' ? results[2].value : null;
+    if (!res) throw results[2].reason;
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Unknown error');
+
+    const models = Array.isArray(data.antigravity?.models) ? data.antigravity.models : data.limits;
+    const cards = Array.isArray(models)
+      ? models
+        .filter(model => Number.isFinite(model?.percent))
+        .map((model) => {
+          const resetsAt = model.resets_at;
+          const windowMs = (model.window_minutes || 0) * 60 * 1000;
+          const expected = windowMs ? expectedProgress(resetsAt, windowMs) : null;
+          return render({
+            tag: antigravityModelTag(model),
+            label: escapeHtml(model.label || 'Antigravity model'),
+            percent: model.percent,
+            statusText: model.severity,
+            sub: subLine(fmtReset(resetsAt), fmtPace(expected)),
+            expectedPercent: expected,
+            history: windowHistory(model.kind, resetsAt, windowMs),
+          });
+        })
+      : [];
+
+    const promptCredits = data.antigravity?.prompt_credits;
+    if (promptCredits && Number.isFinite(promptCredits.percent)) {
+      const valueText = promptCredits.used != null
+        ? `${fmtCount(promptCredits.used)} <span class="value-of">of ${fmtCount(promptCredits.limit)} credits</span>`
+        : undefined;
+      cards.push(render({
+        tag: 'ag cr',
+        dot: false,
+        label: 'Prompt credits',
+        percent: promptCredits.percent,
+        valueText,
+        sub: subLine(`${fmtCount(promptCredits.available)} remaining`),
+        history: {
+          ...windowHistory('antigravity_prompt_credits', null),
+          end: Date.now(),
+          resets: false,
+        },
+      }));
+    }
+
+    if (!cards.length) throw new Error('Antigravity returned no usable quota data');
+    setCards(antigravityCardsEl, cards.join(''));
+    antigravityUpdatedEl.textContent = updatedText;
+    antigravitySection.classList.remove('hidden');
+    visibleSections += 1;
+  } catch (err) {
+    antigravitySection.classList.add('hidden');
+    antigravityCardsEl.innerHTML = '';
     lastError = err;
   }
 
