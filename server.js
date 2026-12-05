@@ -46,6 +46,10 @@ const THRESHOLDS = [
   { percent: 100, severity: 'critical' },
 ];
 
+// Antigravity reports usage that wobbles by a point or so (100 → 99 → 100), so a
+// smaller drop from the peak is noise, not a window reset.
+const RESET_DROP_POINTS = 10;
+
 const PROVIDER_LABELS = {
   claude: 'Claude',
   codex: 'Codex',
@@ -326,8 +330,8 @@ function evaluateMetricThresholds(data, metrics) {
       lastNotifiedSeverity: null,
     });
 
-    if (state.lastPercent !== null && percent < state.lastPercent) {
-      // The window reset (usage only ever climbs within a cycle).
+    const peak = state.peakPercent ?? state.lastPercent;
+    if (peak != null && percent <= peak - RESET_DROP_POINTS) {
       if (state.lastNotifiedSeverity === 'warning' || state.lastNotifiedSeverity === 'critical') {
         const body = appendSentence(
           `Back down to ${percent.toFixed(0)}%.`,
@@ -341,6 +345,10 @@ function evaluateMetricThresholds(data, metrics) {
       }
       state.notifiedTiers = [];
       state.lastNotifiedSeverity = null;
+      state.peakPercent = percent;
+      changed = true;
+    } else if (peak == null || percent > peak) {
+      state.peakPercent = percent;
       changed = true;
     }
 
