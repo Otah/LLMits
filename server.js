@@ -691,7 +691,16 @@ function codexLimitToUsage(result) {
   };
 }
 
-async function refreshCodexCache() {
+// Overlapping CLI runs (background timer + a page request) can fail each other.
+function singleFlight(fn) {
+  let running = null;
+  return () => {
+    running = running || fn().finally(() => { running = null; });
+    return running;
+  };
+}
+
+const refreshCodexCache = singleFlight(async () => {
   try {
     const usage = codexLimitToUsage(await codexRpcRateLimits());
     const body = JSON.stringify(usage);
@@ -713,7 +722,7 @@ async function refreshCodexCache() {
       attemptedAt: Date.now(),
     };
   }
-}
+});
 
 function extractCliFlag(command, flagName) {
   const match = command.match(new RegExp(`(?:^|\\s)--${flagName}(?:=|\\s+)([^\\s"']+|"[^"]*"|'[^']*')`));
@@ -1137,7 +1146,7 @@ async function fetchAntigravityUsage() {
   }
 }
 
-async function refreshAntigravityCache() {
+const refreshAntigravityCache = singleFlight(async () => {
   try {
     const usage = await fetchAntigravityUsage();
     const body = JSON.stringify(usage);
@@ -1152,13 +1161,14 @@ async function refreshAntigravityCache() {
     }
   } catch (err) {
     const status = err.code === 'ENOENT' ? 404 : 502;
+    console.error('antigravity refresh failed:', err.message);
     antigravityLastError = {
       status,
       body: JSON.stringify({ error: err.message }),
       attemptedAt: Date.now(),
     };
   }
-}
+});
 
 app.get('/api/usage', async (req, res) => {
   function cacheIsUsable() {
@@ -1197,45 +1207,40 @@ app.get('/api/usage', async (req, res) => {
   }
 });
 
-app.get('/api/codex/usage', async (req, res) => {
-  if (codexCache && Date.now() - codexCache.fetchedAt < CACHE_TTL_MS) {
-    res.status(codexCache.status).type('application/json').send(codexCache.body);
-    return;
-  }
-
-  if (codexLastError && Date.now() - codexLastError.attemptedAt < ERROR_BACKOFF_MS) {
-    res.status(codexLastError.status).type('application/json').send(codexLastError.body);
-    return;
-  }
-
-  await refreshCodexCache();
-
-  if (codexCache && Date.now() - codexCache.fetchedAt < CACHE_TTL_MS) {
-    res.status(codexCache.status).type('application/json').send(codexCache.body);
+// A cached CLI reading stays usable when a later refresh fails, so a single
+// slow or garbled CLI run doesn't blank the provider's section.
+function sendCliUsage(res, entry, lastErr, stale) {
+  if (entry && Date.now() - entry.fetchedAt < MAX_CACHE_AGE_MS) {
+    res.set('X-Data-Fetched-At', new Date(entry.fetchedAt).toISOString());
+    res.set('X-Data-Stale', String(stale));
+    res.status(entry.status).type('application/json').send(entry.body);
+  } else if (lastErr) {
+    res.status(lastErr.status).type('application/json').send(lastErr.body);
   } else {
-    res.status(codexLastError.status).type('application/json').send(codexLastError.body);
+    res.status(503).json({ error: 'Usage data is older than 24 hours.' });
   }
-});
+}
 
-app.get('/api/antigravity/usage', async (req, res) => {
-  if (antigravityCache && Date.now() - antigravityCache.fetchedAt < CACHE_TTL_MS) {
-    res.status(antigravityCache.status).type('application/json').send(antigravityCache.body);
-    return;
-  }
+function cliUsageHandler(getCache, getLastError, refresh) {
+  return async (req, res) => {
+    const fresh = () => getCache() && Date.now() - getCache().fetchedAt < CACHE_TTL_MS;
+    if (fresh()) return sendCliUsage(res, getCache(), null, false);
 
-  if (antigravityLastError && Date.now() - antigravityLastError.attemptedAt < ERROR_BACKOFF_MS) {
-    res.status(antigravityLastError.status).type('application/json').send(antigravityLastError.body);
-    return;
-  }
+    const lastErr = getLastError();
+    if (!(lastErr && Date.now() - lastErr.attemptedAt < ERROR_BACKOFF_MS)) {
+      await refresh();
+    }
+    sendCliUsage(res, getCache(), getLastError(), !fresh());
+  };
+}
 
-  await refreshAntigravityCache();
+app.get('/api/codex/usage', cliUsageHandler(() => codexCache, () => codexLastError, refreshCodexCache));
 
-  if (antigravityCache && Date.now() - antigravityCache.fetchedAt < CACHE_TTL_MS) {
-    res.status(antigravityCache.status).type('application/json').send(antigravityCache.body);
-  } else {
-    res.status(antigravityLastError.status).type('application/json').send(antigravityLastError.body);
-  }
-});
+app.get('/api/antigravity/usage', cliUsageHandler(
+  () => antigravityCache,
+  () => antigravityLastError,
+  refreshAntigravityCache,
+));
 
 app.get('/api/resets', (req, res) => {
   const current = (entry) => (isCurrent(entry) ? summarize(entry.resets) : null);
