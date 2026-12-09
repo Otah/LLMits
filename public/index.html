@@ -389,6 +389,53 @@
     font-size: 14px;
   }
   .hidden { display: none; }
+
+  /* Phones: the same information in fewer lines. The big percentage that repeats
+     the status pill is dropped, the History toggle moves up beside the reset
+     line, and spacing shrinks. */
+  @media (max-width: 600px) {
+    .page {
+      padding: calc(10px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));
+    }
+    .usage-section:not(.hidden) + .usage-section:not(.hidden) { margin-top: 14px; }
+    .section-head { margin-bottom: 6px; gap: 8px; }
+    h2 { font-size: 16px; }
+    .updated { font-size: 12px; }
+    .resets { font-size: 12px; margin: -2px 0 6px; }
+    .cards { gap: 6px; }
+    .card {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      align-items: center;
+      column-gap: 8px;
+      padding: 8px 12px;
+      border-radius: 10px;
+    }
+    .card > * { grid-column: 1 / -1; }
+    .card-head { margin-bottom: 6px; align-items: center; gap: 8px; }
+    .label { font-size: 13px; }
+    .status-pill { font-size: 16px; font-weight: 700; color: var(--text-primary); gap: 5px; }
+    .status-dot { width: 9px; height: 9px; }
+    .value-pct { display: none; }
+    .value { font-size: 18px; margin-bottom: 6px; }
+    .value-of { font-size: 13px; }
+    .meter-bar { margin-top: 0; }
+    .meter-track { height: 8px; border-radius: 4px; }
+    .meter-fill { border-radius: 4px; }
+    .sub { margin-top: 6px; font-size: 12px; gap: 0 10px; }
+    .card > .sub { grid-column: 1; }
+    .note { font-size: 11px; order: 2; }
+    .card-compact { padding: 6px 12px; }
+    .card-compact > .note { grid-column: 1; order: 0; }
+    .history { margin-top: 0; order: 1; }
+    .card > .history:not([open]) { grid-column: 2; justify-self: end; }
+    .history summary { padding: 4px 0 0 8px; }
+    .card > .history[open] summary { padding-left: 0; }
+    .card-compact .history summary { padding-top: 0; }
+    .chart-plot { height: 80px; }
+    .title-settings { margin-top: 14px; padding-top: 10px; }
+    .actions-row { margin-top: 14px; }
+  }
 </style>
 </head>
 <body>
@@ -836,7 +883,7 @@ function meterCard({ label, percent, statusText, sub, expectedPercent, note, val
         <span class="label">${label}</span>
         <span class="status-pill"><span class="status-dot" style="background:${color}"></span>${pct.toFixed(0)}%</span>
       </div>
-      <div class="value">${valueText ?? pct.toFixed(0) + '%'}</div>
+      <div class="value${valueText ? '' : ' value-pct'}">${valueText ?? pct.toFixed(0) + '%'}</div>
       <div class="meter-bar">
         <div class="meter-track"><div class="meter-fill" style="width:${pct}%;background:${color}"></div></div>
         ${hasPace ? `<div class="meter-expected" style="left:${expPct}%"></div>` : ''}
