@@ -1,14 +1,14 @@
 # LLMits – AI Tools Limits
 
-*LLM + limits.* A tiny, no-build dashboard that shows the Claude Code and Codex
-usage limits available on the machine it runs on.
+*LLM + limits.* A tiny, no-build dashboard that shows the Claude Code, Codex,
+and Antigravity usage limits available on the machine it runs on.
 
 [![CI](https://github.com/Otah/LLMits/actions/workflows/ci.yml/badge.svg)](https://github.com/Otah/LLMits/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 It reads the credentials the CLIs already store locally, asks each provider for
-your current rate-limit windows, and renders them as meter bars. If only one of
-the two services is available on a machine, the UI shows only that section.
+your current rate-limit windows, and renders them as meter bars. Only the
+services available on the machine are shown in the UI.
 
 ## Features
 
@@ -16,6 +16,8 @@ the two services is available on a machine, the UI shows only that section.
   extra usage credits when enabled on the account.
 - **Codex limits** — every rate-limit window reported by the local Codex CLI
   (currently its 5-hour and 7-day windows).
+- **Antigravity limits** — quota windows and prompt credits reported by the
+  local Antigravity CLI (`agy usage`) or a running Antigravity language server.
 - **Usage history** — each card has a collapsed *History* chart of the current
   window, with an even-pace line where the window and limit are known; extra
   usage credits are charted as money (see
@@ -40,6 +42,7 @@ the two services is available on a machine, the UI shows only that section.
   `AbortSignal.timeout`. `.nvmrc` pins 22; CI also exercises 18 and 20.
 - **Claude Code, logged in on the same machine** — for the Claude section.
 - **Codex CLI, logged in and on `PATH`** — optional, for the Codex section.
+- **Antigravity CLI (`agy`) logged in and on `PATH`, or Antigravity running locally** — optional, for the Antigravity section.
 
 Linux and macOS are both supported. Nothing is required beyond the two npm
 dependencies (`express`, `web-push`).
@@ -73,6 +76,11 @@ stop it recurring.
 Codex usage is read over JSON-RPC from `codex app-server --stdio`, so it needs
 the Codex CLI on `PATH` rather than a credentials file.
 
+Antigravity usage is read from `agy usage` when the Antigravity CLI is on
+`PATH`, and otherwise falls back to the local Connect RPC endpoint exposed by
+a running Antigravity language server (`GetUserStatus`, with
+`GetCommandModelConfigs` as fallback).
+
 Credentials are only ever read, never written or logged.
 
 ## Configuration
@@ -91,6 +99,7 @@ Credentials are only ever read, never written or logged.
 | `GET` | `/` | The dashboard (static files from `public/`). |
 | `GET` | `/api/usage` | Claude usage, proxied from `https://api.anthropic.com/api/oauth/usage`. |
 | `GET` | `/api/codex/usage` | Codex rate-limit windows, via the local Codex app-server. |
+| `GET` | `/api/antigravity/usage` | Antigravity quota windows and prompt credits, via `agy usage` or the local Antigravity language server. |
 | `GET` | `/api/history?metric=…&since=…` | Recorded readings of one metric; see [Usage history](#usage-history). |
 | `GET` | `/api/resets` | Unused free resets per provider; see [Free limit resets](#free-limit-resets). |
 | `GET` | `/api/vapid-public-key` | VAPID public key, used by the browser to subscribe to push. |
@@ -215,6 +224,7 @@ stuck returning `429` for a while. To avoid making that worse, the server:
 | A persistent `429` that never clears | Known upstream issue. The documented workaround is re-authenticating: `claude logout && claude login`. |
 | *"Codex CLI was not found on the server"* | The `codex` binary isn't on the `PATH` of the process running the server. The Claude section still works without it. |
 | Codex section shows an error but Claude works | Codex isn't logged in, or `codex app-server` returned no rate-limit data yet. |
+| *"Antigravity CLI (agy) and language server were not found on the server"* | Neither `agy` on `PATH` nor a running Antigravity language server was found. Other sections still work without it. |
 | Notification button does nothing | Not a secure context (see above), or notifications are blocked for the origin in browser settings. |
 | The UI looks stale after an update | The service worker is network-first, so a reload should pick it up; a hard reload clears the cached shell. |
 
