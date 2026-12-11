@@ -113,7 +113,8 @@
     width: 14px;
     height: 14px;
   }
-  .title-settings {
+  .title-settings,
+  .pace-settings {
     margin-top: 18px;
     padding-top: 14px;
     border-top: 1px solid var(--border);
@@ -255,6 +256,24 @@
     border-radius: 5px;
     transition: width 0.4s ease;
   }
+  .meter-pace-track {
+    height: 4px;
+    border-radius: 2px;
+    background: var(--track);
+    overflow: hidden;
+    margin-top: 6px;
+  }
+  .meter-pace-fill {
+    height: 100%;
+    border-radius: 2px;
+    background: var(--text-secondary);
+    opacity: 0.6;
+    transition: width 0.4s ease;
+  }
+  :root:not([data-pace-display="marker"]) .meter-expected,
+  :root[data-pace-display="marker"] .meter-pace-track {
+    display: none;
+  }
   .sub {
     margin-top: 8px;
     font-size: 13px;
@@ -315,6 +334,20 @@
           Custom text:
         </label>
         <input id="title-input" class="title-input" type="text" maxlength="120" placeholder="e.g. Personal account" disabled>
+      </div>
+    </div>
+
+    <div class="pace-settings" role="group" aria-labelledby="pace-settings-label">
+      <span class="title-settings-label" id="pace-settings-label">Expected usage display</span>
+      <div class="title-settings-options">
+        <label class="title-option">
+          <input type="radio" name="pace-display" value="bar" checked>
+          Separate bar
+        </label>
+        <label class="title-option">
+          <input type="radio" name="pace-display" value="marker">
+          Marker on usage bar
+        </label>
       </div>
     </div>
   </div>
@@ -446,6 +479,7 @@ function meterCard({ label, percent, statusText, sub, expectedPercent, note, val
         <div class="meter-track"><div class="meter-fill" style="width:${pct}%;background:${color}"></div></div>
         ${hasPace ? `<div class="meter-expected" style="left:${expPct}%"></div>` : ''}
       </div>
+      ${hasPace ? `<div class="meter-pace-track"><div class="meter-pace-fill" style="width:${expPct}%"></div></div>` : ''}
       <div class="sub">${sub}</div>
       ${noteHtml}
     </div>
@@ -824,6 +858,21 @@ titleInput.addEventListener('input', () => {
 
 applyTitleSettings();
 if (isIosStandalonePwa()) titleSettings.classList.add('hidden');
+
+const paceDisplayInputs = document.querySelectorAll('input[name="pace-display"]');
+let paceDisplay = 'bar';
+try {
+  if (localStorage.getItem('pace-display') === 'marker') paceDisplay = 'marker';
+} catch (err) { /* Storage blocked. */ }
+document.documentElement.dataset.paceDisplay = paceDisplay;
+paceDisplayInputs.forEach(input => {
+  input.checked = input.value === paceDisplay;
+  input.addEventListener('change', () => {
+    if (!input.checked) return;
+    document.documentElement.dataset.paceDisplay = input.value;
+    try { localStorage.setItem('pace-display', input.value); } catch (err) { /* Storage blocked. */ }
+  });
+});
 
 function urlBase64ToUint8Array(base64String) {
   const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
