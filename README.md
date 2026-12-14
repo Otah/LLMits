@@ -12,21 +12,33 @@ services available on the machine are shown in the UI.
 
 ## Features
 
-- **Claude Code limits** — 5-hour session window, 7-day weekly window, and
-  extra usage credits when enabled on the account.
+- **Claude Code limits** — 5-hour session window, 7-day weekly window,
+  per-model weekly limits, and extra usage credits when enabled on the account.
 - **Codex limits** — every rate-limit window reported by the local Codex CLI
   (currently its 5-hour and 7-day windows).
 - **Antigravity limits** — quota windows and prompt credits reported by the
   local Antigravity CLI (`agy usage`) or a running Antigravity language server.
-- **Usage history** — click a card to open or close a chart of its current
-  window, with an even-pace line where the window and limit are known; extra
-  usage credits are charted as money (see
+- **Expected usage display** — shows where usage would be at an even pace
+  across each window. A footer switch chooses between a **Separate bar** below
+  the meter (default) and a **Marker on usage bar** (vertical tick); the choice
+  is remembered in `localStorage`.
+- **Usage history** — click (or focus and press `Enter`/`Space` on) a card to
+  open or close a chart of its current window, with an even-pace line where the
+  window and limit are known; hover or tap the chart to inspect individual
+  readings. Extra usage credits are charted as money (see
   [Usage history](#usage-history)).
 - **Free limit resets** — a line under each provider with the number of unused
   free resets and the soonest expiry; the dashboard never redeems them. Claude
   resets are opt-in (see [Free limit resets](#free-limit-resets)).
-- **Installable PWA** — icon set, web manifest, and a service worker with an
-  offline shell fallback.
+- **Window title & dynamic tab** — by default the browser tab shows live usage
+  percentages and a severity-colored favicon. A footer switch lets you set a
+  custom tab title instead (remembered in `localStorage`; hidden in installed
+  iOS PWAs).
+- **Provider filter** — open the dashboard with `?filter=claude`,
+  `?filter=codex`, or `?filter=antigravity` (or `google`) to show only one
+  provider.
+- **Mobile-friendly & installable PWA** — compact layout on phones (≤ 600 px),
+  icon set, web manifest, and a service worker with an offline shell fallback.
 - **Push notifications** — optional browser notifications when a limit crosses
   70% / 90% / 100%, again when the window resets, and before a free reset
   expires.
@@ -64,12 +76,12 @@ platform:
 
 | Platform | Location |
 | --- | --- |
-| Linux | plaintext `~/.claude/.credentials.json` |
-| macOS | the login Keychain, service `Claude Code-credentials` |
+| Linux | plaintext `$CLAUDE_CONFIG_DIR/.credentials.json` (default `~/.claude/.credentials.json`) |
+| macOS | the login Keychain, service `Claude Code-credentials-<hash>` (from `CLAUDE_CONFIG_DIR`) or `Claude Code-credentials` |
 
-The server tries the file first and falls back to
-`security find-generic-password -s 'Claude Code-credentials' -w` when the file
-is missing on macOS. The first Keychain read may raise a one-time *"security
+The server tries the file first and falls back to `security find-generic-password`
+for the config-dir-suffixed Keychain service and then `Claude Code-credentials`
+when the file is missing on macOS. The first Keychain read may raise a one-time *"security
 wants to use your confidential information"* prompt — click **Always Allow** to
 stop it recurring.
 
@@ -88,6 +100,7 @@ Credentials are only ever read, never written or logged.
 | Setting | Where | Default | Purpose |
 | --- | --- | --- | --- |
 | `PORT` | environment variable | `3600` | Port the server listens on. |
+| `CLAUDE_CONFIG_DIR` | environment variable | `~/.claude` | Directory where Claude Code stores `.credentials.json` (and used to derive the macOS Keychain service name). |
 | `CLAUDE_RESETS` | environment variable | unset | `1` looks up free Claude resets; read [Free limit resets](#free-limit-resets) first. |
 | `CACHE_TTL_MS` | constant in `server.js` | 3 minutes | How long a successful upstream response is reused, and the background refresh cadence. |
 | `ERROR_BACKOFF_MS` | constant in `server.js` | 60 seconds | How long to wait after a failed upstream request before retrying. |
@@ -187,9 +200,11 @@ alone and history is kept in memory only; failed writes are logged.
 `GET /api/history` takes:
 
 - `metric` (required): `session`, `weekly`, `weekly_<model name in lower case,
-  other characters as _>`, `extra_usage`, `codex_individual`, or a Codex window
+  other characters as _>`, `extra_usage`, `codex_individual`, a Codex window
   as `<kind>_<window_minutes>` from `/api/codex/usage` (e.g.
-  `codex_primary_300`; just `<kind>` when no window length is reported).
+  `codex_primary_300`; just `<kind>` when no window length is reported),
+  `antigravity_prompt_credits`, or an Antigravity model window `kind` from
+  `/api/antigravity/usage`.
 - `since`: epoch **milliseconds**, default `0`; nothing older than 32 days is
   returned.
 - `cycle=1`: only readings from the last drop in usage.
