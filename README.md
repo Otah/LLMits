@@ -10,6 +10,15 @@ It reads the credentials the CLIs already store locally, asks each provider for
 your current rate-limit windows, and renders them as meter bars. Only the
 services available on the machine are shown in the UI.
 
+## Screenshots
+
+All providers (Claude Code, Codex, and Antigravity) with free limit resets and
+sample data across different settings:
+
+| Light · Separate pace bar · Expanded history | Dark · Marker on usage bar · Custom title | Compact mobile (390 px) · Marker |
+| :---: | :---: | :---: |
+| <img src="docs/dashboard-light.png" alt="Desktop light theme with separate expected-usage bar, percentages window title, free limit resets, and expanded usage history chart" width="270"> | <img src="docs/dashboard-dark-marker.png" alt="Desktop dark theme with vertical expected-usage marker on usage bar, custom window title, and free limit resets" width="270"> | <img src="docs/dashboard-mobile.png" alt="Compact mobile layout showing all providers, free limit resets, and vertical expected-usage marker" width="195"> |
+
 ## Features
 
 - **Claude Code limits** — 5-hour session window, 7-day weekly window,
@@ -254,6 +263,7 @@ public/index.html            The entire no-build dashboard (HTML/CSS/JS)
 public/sw.js                 Service worker: offline shell, push handling
 public/manifest.webmanifest  PWA manifest
 public/icons/                Icon set (favicon, apple-touch, maskable)
+docs/                        Screenshots referenced by README.md
 .github/workflows/ci.yml     Install, tests, syntax check, boot smoke test
 ```
 
