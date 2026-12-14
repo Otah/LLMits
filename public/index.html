@@ -412,6 +412,11 @@
     .page {
       padding: calc(10px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));
     }
+    /* iOS blurs the first ~30px of content under the status bar, which left the
+       top heading half unreadable. Touch devices get that much extra room. */
+    @media (hover: none) and (pointer: coarse) {
+      .page { padding-top: calc(36px + env(safe-area-inset-top)); }
+    }
     .usage-section:not(.hidden) + .usage-section:not(.hidden) { margin-top: 14px; }
     .section-head { margin-bottom: 6px; gap: 8px; }
     h2 { font-size: 16px; }
