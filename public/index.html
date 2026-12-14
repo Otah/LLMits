@@ -1,0 +1,1491 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Usage</title>
+
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="/icons/favicon-16.png">
+<link rel="icon" type="image/svg+xml" href="/icons/icon.svg">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="theme-color" content="#2a78d6">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Usage">
+
+<script>
+  // Runs before first paint so a stored choice never flashes the wrong theme.
+  // The dashboard needs JS to render anything, so there is no no-JS path here.
+  (function () {
+    var stored = null;
+    try {
+      stored = localStorage.getItem('theme');
+    } catch (err) {
+      // Storage blocked (private mode) — fall back to the system preference.
+    }
+    var hasStoredTheme = stored === 'dark' || stored === 'light';
+    var dark = hasStoredTheme ? stored === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  })();
+</script>
+
+<style>
+  :root {
+    color-scheme: light;
+    --page:            #f9f9f7;
+    --surface-1:       #fcfcfb;
+    --text-primary:    #0b0b0b;
+    --text-secondary:  #52514e;
+    --text-muted:      #898781;
+    --border:          rgba(11,11,11,0.10);
+    --track:           #e1e0d9;
+    --chart-line:      #2a78d6;
+    --good:            #0ca30c;
+    --warning:         #fab219;
+    --serious:         #ec835a;
+    --critical:        #d03b3b;
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --page:            #0d0d0d;
+    --surface-1:       #1a1a19;
+    --text-primary:    #ffffff;
+    --text-secondary:  #c3c2b7;
+    --text-muted:      #898781;
+    --border:          rgba(255,255,255,0.10);
+    --track:           #2c2c2a;
+    --chart-line:      #3987e5;
+    --good:            #0ca30c;
+    --warning:         #fab219;
+    --serious:         #ec835a;
+    --critical:        #e66767;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  html {
+    min-height: 100%;
+    background: var(--page);
+  }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  .viz-root {
+    display: block;
+    min-height: 100vh;
+    background: var(--page);
+    color: var(--text-primary);
+  }
+  .page {
+    max-width: 720px;
+    margin: 0 auto;
+    padding: calc(14px + env(safe-area-inset-top)) calc(20px + env(safe-area-inset-right)) calc(64px + env(safe-area-inset-bottom)) calc(20px + env(safe-area-inset-left));
+  }
+  .actions-row {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 20px;
+  }
+  .btn {
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 6px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--surface-1);
+    color: var(--text-secondary);
+    cursor: pointer;
+  }
+  .btn:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+  .theme-btn {
+    display: inline-flex;
+    align-items: center;
+    padding: 6px 9px;
+  }
+  .theme-btn svg {
+    display: block;
+    width: 14px;
+    height: 14px;
+  }
+  .title-settings,
+  .pace-settings {
+    margin-top: 18px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+    color: var(--text-secondary);
+    font-size: 13px;
+  }
+  .title-settings-label {
+    display: block;
+    margin-bottom: 8px;
+    font-weight: 600;
+  }
+  .title-settings-options {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 14px;
+  }
+  .title-option {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+  }
+  .title-input {
+    min-width: 180px;
+    flex: 1;
+    font: inherit;
+    font-size: 13px;
+    padding: 5px 8px;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    background: var(--surface-1);
+    color: var(--text-primary);
+  }
+  .title-input:disabled {
+    opacity: 0.55;
+  }
+  .usage-section {
+    margin-top: 0;
+  }
+  .usage-section:not(.hidden) + .usage-section:not(.hidden) {
+    margin-top: 20px;
+  }
+  .section-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 14px;
+    margin-bottom: 12px;
+  }
+  h2 {
+    font-size: 20px;
+    font-weight: 600;
+    margin: 0;
+    color: var(--text-primary);
+  }
+  .updated {
+    font-size: 13px;
+    color: var(--text-muted);
+  }
+  .resets {
+    font-size: 13px;
+    color: var(--text-secondary);
+    margin: -4px 0 12px;
+  }
+  .cards {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .card {
+    background: var(--surface-1);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 20px;
+  }
+  .card-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-bottom: 10px;
+  }
+  .card-compact {
+    padding: 10px 20px;
+  }
+  .card-compact .card-head {
+    margin-bottom: 0;
+  }
+  .card-compact .note {
+    margin-top: 0;
+  }
+  .label {
+    font-size: 14px;
+    color: var(--text-secondary);
+  }
+  .value {
+    font-size: 32px;
+    font-weight: 600;
+    line-height: 1;
+    color: var(--text-primary);
+  }
+  .value-of {
+    font-size: 16px;
+    font-weight: 500;
+    color: var(--text-muted);
+  }
+  .status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-secondary);
+  }
+  .status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+  .meter-bar {
+    position: relative;
+    margin-top: 4px;
+  }
+  .meter-track {
+    height: 10px;
+    border-radius: 5px;
+    background: var(--track);
+    overflow: hidden;
+  }
+  .meter-expected {
+    position: absolute;
+    top: -3px;
+    bottom: -3px;
+    width: 3px;
+    margin-left: -1.5px;
+    border-radius: 2px;
+    background: var(--text-primary);
+    box-shadow: 0 0 0 1.5px var(--surface-1);
+    pointer-events: none;
+  }
+  .meter-fill {
+    height: 100%;
+    border-radius: 5px;
+    transition: width 0.4s ease;
+  }
+  .meter-pace-track {
+    height: 4px;
+    border-radius: 2px;
+    background: var(--track);
+    overflow: hidden;
+    margin-top: 6px;
+  }
+  .meter-pace-fill {
+    height: 100%;
+    border-radius: 2px;
+    background: var(--text-secondary);
+    opacity: 0.6;
+    transition: width 0.4s ease;
+  }
+  :root:not([data-pace-display="marker"]) .meter-expected,
+  :root[data-pace-display="marker"] .meter-pace-track {
+    display: none;
+  }
+  .sub {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 12px;
+    margin-top: 8px;
+    font-size: 13px;
+    color: var(--text-muted);
+  }
+  .sub-part {
+    white-space: nowrap;
+  }
+  .note {
+    margin-top: 4px;
+    font-size: 11px;
+    color: var(--text-muted);
+    opacity: 0.55;
+  }
+  .history {
+    margin-top: 4px;
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+  .card-compact .history {
+    margin-top: 0;
+  }
+  .history summary {
+    cursor: pointer;
+    width: fit-content;
+    padding: 6px 12px 6px 0;
+  }
+  .history-body {
+    margin-top: 2px;
+  }
+  .chart-readout {
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+  }
+  .chart-area {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 4px 8px;
+    margin-top: 6px;
+  }
+  .chart-y,
+  .chart-x {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+  }
+  .chart-y {
+    flex-direction: column;
+    align-items: flex-end;
+  }
+  .chart-x {
+    grid-column: 2;
+  }
+  .chart-plot {
+    display: block;
+    width: 100%;
+    height: 96px;
+    overflow: visible;
+    touch-action: pan-y;
+  }
+  .chart-plot path,
+  .chart-plot line {
+    fill: none;
+    vector-effect: non-scaling-stroke;
+  }
+  .chart-grid {
+    stroke: var(--track);
+    stroke-width: 1;
+  }
+  .chart-pace {
+    stroke: var(--text-muted);
+    stroke-width: 1.5;
+    stroke-dasharray: 4 4;
+  }
+  .chart-line {
+    stroke: var(--chart-line);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .chart-cursor {
+    stroke: var(--text-muted);
+    stroke-width: 1;
+    visibility: hidden;
+  }
+  .chart-latest {
+    stroke: var(--chart-line);
+    stroke-width: 6;
+    stroke-linecap: round;
+  }
+  .chart-dot {
+    stroke: var(--chart-line);
+    stroke-width: 10;
+    stroke-linecap: round;
+    visibility: hidden;
+  }
+  .chart-legend {
+    display: flex;
+    gap: 12px;
+    margin-top: 6px;
+    font-size: 11px;
+  }
+  .chart-legend span::before {
+    content: '';
+    display: inline-block;
+    width: 14px;
+    margin-right: 5px;
+    vertical-align: middle;
+    border-top: 2px solid var(--chart-line);
+  }
+  .chart-legend .legend-pace::before {
+    border-top: 2px dashed var(--text-muted);
+  }
+  .error {
+    background: var(--surface-1);
+    border: 1px solid var(--critical);
+    color: var(--critical);
+    border-radius: 12px;
+    padding: 16px 20px;
+    font-size: 14px;
+  }
+  .hidden { display: none; }
+
+  /* Phones: the same information in fewer lines. The big percentage that repeats
+     the status pill is dropped, the History toggle moves up beside the reset
+     line, and spacing shrinks. */
+  @media (max-width: 600px) {
+    .page {
+      padding: calc(10px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));
+    }
+    .usage-section:not(.hidden) + .usage-section:not(.hidden) { margin-top: 14px; }
+    .section-head { margin-bottom: 6px; gap: 8px; }
+    h2 { font-size: 16px; }
+    .updated { font-size: 12px; }
+    .resets { font-size: 12px; margin: -2px 0 6px; }
+    .cards { gap: 6px; }
+    .card {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      align-items: center;
+      column-gap: 8px;
+      padding: 8px 12px;
+      border-radius: 10px;
+    }
+    .card > * { grid-column: 1 / -1; }
+    .card-head { margin-bottom: 6px; align-items: center; gap: 8px; }
+    .label { font-size: 13px; }
+    .status-pill { font-size: 16px; font-weight: 700; color: var(--text-primary); gap: 5px; }
+    .status-dot { width: 9px; height: 9px; }
+    .value-pct { display: none; }
+    .value { font-size: 18px; margin-bottom: 6px; }
+    .value-of { font-size: 13px; }
+    .meter-bar { margin-top: 0; }
+    .meter-track { height: 8px; border-radius: 4px; }
+    .meter-fill { border-radius: 4px; }
+    .sub { margin-top: 6px; font-size: 12px; gap: 0 10px; }
+    .card > .sub { grid-column: 1; }
+    .note { font-size: 11px; order: 2; }
+    .card-compact { padding: 6px 12px; }
+    .card-compact > .note { grid-column: 1; order: 0; }
+    .history { margin-top: 0; order: 1; }
+    .card > .history:not([open]) { grid-column: 2; justify-self: end; }
+    .history summary { padding: 4px 0 0 8px; }
+    .card > .history[open] summary { padding-left: 0; }
+    .card-compact .history summary { padding-top: 0; }
+    .chart-plot { height: 80px; }
+    .title-settings { margin-top: 14px; padding-top: 10px; }
+    .actions-row { margin-top: 14px; }
+  }
+</style>
+</head>
+<body>
+<div class="viz-root">
+  <div class="page">
+    <div id="error" class="error hidden"></div>
+
+    <section class="usage-section hidden" id="claude-section">
+      <div class="section-head">
+        <h2>Claude Usage</h2>
+        <span class="updated" id="claude-updated">loading…</span>
+      </div>
+      <div class="resets hidden" id="claude-resets"></div>
+      <div class="cards" id="claude-cards"></div>
+    </section>
+
+    <section class="usage-section hidden" id="codex-section">
+      <div class="section-head">
+        <h2>Codex Usage</h2>
+        <span class="updated" id="codex-updated">loading…</span>
+      </div>
+      <div class="resets hidden" id="codex-resets"></div>
+      <div class="cards" id="codex-cards"></div>
+    </section>
+
+    <section class="usage-section hidden" id="antigravity-section">
+      <div class="section-head">
+        <h2>Antigravity Usage</h2>
+        <span class="updated" id="antigravity-updated">loading…</span>
+      </div>
+      <div class="cards" id="antigravity-cards"></div>
+    </section>
+
+    <div class="actions-row">
+      <button id="theme-btn" class="btn theme-btn" type="button"></button>
+      <button id="notify-btn" class="btn">Enable notifications</button>
+    </div>
+
+    <div class="title-settings">
+      <span class="title-settings-label">Window title</span>
+      <div class="title-settings-options">
+        <label class="title-option">
+          <input type="radio" name="title-mode" value="percentages" checked>
+          Percentages
+        </label>
+        <label class="title-option">
+          <input type="radio" name="title-mode" value="custom">
+          Custom text:
+        </label>
+        <input id="title-input" class="title-input" type="text" maxlength="120" placeholder="e.g. Personal account" disabled>
+      </div>
+    </div>
+
+    <div class="pace-settings" role="group" aria-labelledby="pace-settings-label">
+      <span class="title-settings-label" id="pace-settings-label">Expected usage display</span>
+      <div class="title-settings-options">
+        <label class="title-option">
+          <input type="radio" name="pace-display" value="bar" checked>
+          Separate bar
+        </label>
+        <label class="title-option">
+          <input type="radio" name="pace-display" value="marker">
+          Marker on usage bar
+        </label>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const STATUS_COLOR = {
+  good: 'var(--good)',
+  warning: 'var(--warning)',
+  serious: 'var(--serious)',
+  critical: 'var(--critical)',
+};
+
+function severityToStatus(severity, percent) {
+  if (severity === 'critical') return 'critical';
+  if (severity === 'serious') return 'serious';
+  if (severity === 'warning') return 'warning';
+  if (severity === 'normal') {
+    if (percent >= 95) return 'critical';
+    if (percent >= 85) return 'serious';
+    if (percent >= 70) return 'warning';
+    return 'good';
+  }
+  if (percent >= 95) return 'critical';
+  if (percent >= 85) return 'serious';
+  if (percent >= 70) return 'warning';
+  return 'good';
+}
+
+function fmtDuration(ms) {
+  const totalMin = Math.round(ms / 60000);
+  const days = Math.floor(totalMin / 1440);
+  const hours = Math.floor((totalMin % 1440) / 60);
+  const mins = totalMin % 60;
+  const parts = [];
+  if (days) parts.push(days + 'd');
+  if (hours) parts.push(hours + 'h');
+  if (!days && mins) parts.push(mins + 'm');
+  return parts.join(' ') || '<1m';
+}
+
+function fmtResetsIn(iso) {
+  if (!iso) return '';
+  const ms = new Date(iso).getTime() - Date.now();
+  return ms <= 0 ? 'resetting now' : `resets in ${fmtDuration(ms)}`;
+}
+
+function fmtResetsAt(iso) {
+  const at = new Date(iso);
+  const time = at.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false });
+  if (at.toDateString() === new Date().toDateString()) return time;
+  return `${at.toLocaleDateString('en-US', { weekday: 'short' })} ${time}`;
+}
+
+function fmtReset(iso) {
+  if (!iso) return '';
+  const rel = fmtResetsIn(iso);
+  return new Date(iso).getTime() <= Date.now() ? rel : `${rel} (at ${fmtResetsAt(iso)})`;
+}
+
+function fmtFreeResets(resets) {
+  const text = `${resets.count} free reset${resets.count === 1 ? '' : 's'}`;
+  if (!resets.expiresAt) return text;
+  const ms = Math.max(0, Date.parse(resets.expiresAt) - Date.now());
+  const when = `in ${fmtDuration(ms)} (at ${fmtResetsAt(resets.expiresAt)})`;
+  if (resets.count === 1) return `${text} · expires ${when}`;
+  return `${text} · ${resets.expiringCount} expire${resets.expiringCount === 1 ? 's' : ''} ${when}`;
+}
+
+// Optional extra: a failure just leaves the line out.
+async function showFreeResets() {
+  let all = {};
+  try {
+    const res = await fetch('/api/resets', { cache: 'no-store' });
+    if (res.ok) all = await res.json();
+  } catch (err) {
+    console.warn('loading free resets failed:', err);
+  }
+  for (const provider of ['claude', 'codex']) {
+    const line = document.getElementById(`${provider}-resets`);
+    line.textContent = all[provider] ? fmtFreeResets(all[provider]) : '';
+    line.classList.toggle('hidden', !all[provider]);
+  }
+}
+
+function subLine(...parts) {
+  return parts.filter(Boolean).map(p => `<span class="sub-part">${p}</span>`).join('');
+}
+
+function fmtMoney(minorAmount, currency, decimals) {
+  const places = decimals ?? 2;
+  const amount = minorAmount / Math.pow(10, places);
+  return new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: currency || 'EUR',
+    minimumFractionDigits: places,
+    maximumFractionDigits: places,
+  }).format(amount);
+}
+
+function fmtCount(value) {
+  return new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 }).format(value);
+}
+
+const FIVE_HOURS_MS = 5 * 60 * 60 * 1000;
+const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+const requestedProvider = new URLSearchParams(window.location.search).get('filter')?.toLowerCase();
+const normalizedProvider = requestedProvider === 'google' ? 'antigravity' : requestedProvider;
+const providerFilter = ['claude', 'codex', 'antigravity'].includes(normalizedProvider) ? normalizedProvider : null;
+
+function isProviderEnabled(provider) {
+  return !providerFilter || providerFilter === provider;
+}
+
+function antigravityModelTag(model) {
+  const duration = fmtWindowDuration(model?.window_minutes);
+  const base = String(model?.pool || model?.label || '').trim();
+  if (!base) return duration || 'ag';
+  const cleaned = base
+    .replace(/\s*\([^)]*\)\s*/g, ' ')
+    .replace(/\s+models?\b/ig, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const shortBase = cleaned.length <= 10 ? cleaned : cleaned.split(' ')[0];
+  return duration ? `${shortBase} ${duration}` : shortBase;
+}
+
+// Where usage "should" be right now if it were consumed evenly across the
+// window, given only the reset time (the API doesn't expose the window's
+// start) — assumes a fixed-length window, which holds for the session/weekly
+// limits but not for the monthly credit grant, so this is only used there.
+function expectedProgress(resetsAtIso, durationMs) {
+  if (!resetsAtIso) return null;
+  const resetsAt = new Date(resetsAtIso).getTime();
+  const startedAt = resetsAt - durationMs;
+  const frac = (Date.now() - startedAt) / durationMs;
+  return Math.max(0, Math.min(100, frac * 100));
+}
+
+function fmtPace(expected) {
+  if (expected == null) return '';
+  return `expected ~${expected.toFixed(0)}% by now`;
+}
+
+function fmtWindowDuration(minutes) {
+  if (!Number.isFinite(minutes) || minutes <= 0) return null;
+  if (minutes % 1440 === 0) return `${minutes / 1440}d`;
+  if (minutes % 60 === 0) return `${minutes / 60}h`;
+  return `${minutes}m`;
+}
+
+// Anthropic's API never sends a reset date for extra usage credits, but the
+// grant is billed on a calendar-month cycle — so assume next month start
+// (UTC) when the API doesn't tell us otherwise.
+function nextMonthBoundsUTC() {
+  const now = new Date();
+  const start = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1);
+  const end = Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1);
+  return { start, end };
+}
+
+function escapeHtml(text) {
+  return String(text).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+}
+
+// Usage history charts. Cards are rebuilt on every poll, so which charts are open
+// and their last data live here rather than in the DOM.
+const openHistory = new Set();
+const historySpecs = new Map();
+const historyData = new Map();
+const chartHover = new Map();
+const chartPick = new Map(); // time of the reading being inspected
+
+function windowHistory(key, resetsAtIso, durationMs) {
+  const end = resetsAtIso ? new Date(resetsAtIso).getTime() : null;
+  const start = end && durationMs ? end - durationMs : null;
+  return { key, start, end, pace: start != null, resets: true };
+}
+
+// Same ids the server records history under.
+function codexMetricId(limit) {
+  return limit.window_minutes ? `${limit.kind}_${limit.window_minutes}` : limit.kind;
+}
+
+function scopedMetricId(name) {
+  return `weekly_${String(name).toLowerCase().replace(/[^a-z0-9]+/g, '_')}`;
+}
+
+function historyBlock(spec) {
+  if (!spec) return '';
+  historySpecs.set(spec.key, spec);
+  const open = openHistory.has(spec.key);
+  return `
+    <details class="history" data-key="${escapeHtml(spec.key)}"${open ? ' open' : ''}>
+      <summary>History</summary>
+      <div class="history-body">${open ? chartHtml(spec.key) : ''}</div>
+    </details>
+  `;
+}
+
+function fmtChartTime(ms, spanMs, withTime = true) {
+  const at = new Date(ms);
+  const time = at.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false });
+  if (spanMs <= 24 * 60 * 60 * 1000) return time;
+  const day = at.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  return withTime ? `${day}, ${time}` : day;
+}
+
+function nearest(readings, field, target) {
+  return readings.reduce((a, b) => (Math.abs(b[field] - target) < Math.abs(a[field] - target) ? b : a));
+}
+
+function chartHtml(key) {
+  const spec = historySpecs.get(key);
+  if (!spec.end) return 'No active window to chart.';
+  const data = historyData.get(key);
+  if (!data) return 'Loading…';
+  if (data.error) return 'Could not load history.';
+
+  const column = spec.money ? 2 : 1;
+  // Without a reset time the chart ends "now", and the browser's clock may trail the server's.
+  const segments = data.segments.map(segment => segment.filter(p =>
+    p[column] != null && (!spec.resets || p[0] <= spec.end) && (spec.start == null || p[0] >= spec.start)))
+    .filter(segment => segment.length);
+  if (!segments.length) return 'No readings in this window yet.';
+
+  const points = segments.flat();
+  const start = spec.start ?? points[0][0];
+  const end = spec.resets ? spec.end : Math.max(spec.end, points[points.length - 1][0]);
+  const span = Math.max(1, end - start);
+  const max = Math.max(...points.map(p => p[column]));
+  const fullScale = spec.money ? spec.money.limit : 100;
+  const top = fullScale == null ? Math.max(1, max * 1.1) : Math.max(fullScale, max);
+  const x = t => +(((t - start) / span) * 100).toFixed(2);
+  const y = value => +(100 - (value / top) * 100).toFixed(2);
+  const fmtValue = value => spec.money
+    ? fmtMoney(value, spec.money.currency, spec.money.decimals)
+    : `${value.toFixed(0)}%`;
+
+  // A lone reading becomes a zero-length line, which the round cap draws as a dot.
+  const line = segments.map(segment => {
+    const coords = segment.map(p => `${x(p[0])} ${y(p[column])}`);
+    return `M${coords[0]}L${(coords.length > 1 ? coords.slice(1) : coords).join(' ')}`;
+  }).join('');
+
+  const latest = points[points.length - 1];
+  const summary = `Latest ${fmtValue(latest[column])} at ${fmtChartTime(latest[0], span)}`;
+  const readings = points.map(p => ({
+    t: p[0],
+    x: x(p[0]),
+    y: y(p[column]),
+    text: `${fmtValue(p[column])} at ${fmtChartTime(p[0], span)}`,
+  }));
+  chartHover.set(key, readings);
+  const pickedAt = chartPick.get(key);
+  const picked = pickedAt >= start ? nearest(readings, 't', pickedAt) : null;
+  const newest = readings[readings.length - 1];
+  const shown = picked ? 'style="visibility:visible"' : '';
+
+  const endLabel = spec.resets
+    ? `${spec.assumed ? 'assumed reset' : 'reset'} ${fmtChartTime(end, span, span <= 8 * 24 * 60 * 60 * 1000)}`
+    : 'now';
+  const values = points.map(p => p[column]);
+  const description = `Usage history, lowest ${fmtValue(Math.min(...values))}, highest ${fmtValue(max)} since ${fmtChartTime(points[0][0], span)}. ${summary}.`;
+
+  return `
+    <div class="chart-readout" data-summary="${summary}">${picked ? picked.text : summary}</div>
+    <div class="chart-area">
+      <div class="chart-y"><span>${fmtValue(top)}</span><span>${fmtValue(0)}</span></div>
+      <svg class="chart-plot" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="${description}">
+        <path class="chart-grid" d="M0 0H100M0 50H100M0 100H100"/>
+        ${spec.pace ? `<path class="chart-pace" d="M0 100L100 ${y(fullScale)}"/>` : ''}
+        <path class="chart-line" d="${line}"/>
+        <path class="chart-latest" d="M${newest.x} ${newest.y}L${newest.x} ${newest.y}"/>
+        <line class="chart-cursor" y1="0" y2="100" ${picked ? `x1="${picked.x}" x2="${picked.x}"` : ''} ${shown}/>
+        <path class="chart-dot" ${picked ? `d="M${picked.x} ${picked.y}L${picked.x} ${picked.y}"` : ''} ${shown}/>
+      </svg>
+      <div class="chart-x"><span>${fmtChartTime(start, span, span <= 8 * 24 * 60 * 60 * 1000)}</span><span>${endLabel}</span></div>
+    </div>
+    <div class="chart-legend"><span>${spec.start == null ? 'used since the last drop' : 'used'}</span>${spec.pace ? '<span class="legend-pace">even pace</span>' : ''}</div>
+  `;
+}
+
+function paintHistory(key) {
+  document.querySelectorAll(`details.history[open][data-key="${CSS.escape(key)}"] .history-body`)
+    .forEach(body => { body.innerHTML = chartHtml(key); });
+}
+
+async function loadHistory(key) {
+  const { start } = historySpecs.get(key);
+  const range = start == null ? 'cycle=1' : `since=${start}`;
+  try {
+    const res = await fetch(`/api/history?metric=${encodeURIComponent(key)}&${range}`, { cache: 'no-store' });
+    if (!res.ok) throw new Error(`history returned ${res.status}`);
+    historyData.set(key, await res.json());
+  } catch (err) {
+    console.error('Failed to load usage history:', err);
+    if (!historyData.has(key)) historyData.set(key, { error: true });
+  }
+  paintHistory(key);
+}
+
+// `toggle` doesn't bubble, hence capture. It also fires when a re-render inserts
+// an already-open chart, which is what keeps open charts up to date.
+document.addEventListener('toggle', (event) => {
+  const details = event.target;
+  if (!details.matches('details.history') || !details.isConnected) return;
+  if (details.open) {
+    openHistory.add(details.dataset.key);
+    paintHistory(details.dataset.key);
+    loadHistory(details.dataset.key);
+  } else {
+    openHistory.delete(details.dataset.key);
+    chartPick.delete(details.dataset.key);
+  }
+}, true);
+
+function showReading(event) {
+  const plot = event.target.closest?.('.chart-plot');
+  if (!plot) return;
+  const rect = plot.getBoundingClientRect();
+  const at = ((event.clientX - rect.left) / rect.width) * 100;
+  const details = plot.closest('details.history');
+  const reading = nearest(chartHover.get(details.dataset.key), 'x', at);
+  chartPick.set(details.dataset.key, reading.t);
+  const cursor = plot.querySelector('.chart-cursor');
+  cursor.setAttribute('x1', reading.x);
+  cursor.setAttribute('x2', reading.x);
+  cursor.style.visibility = 'visible';
+  const dot = plot.querySelector('.chart-dot');
+  dot.setAttribute('d', `M${reading.x} ${reading.y}L${reading.x} ${reading.y}`);
+  dot.style.visibility = 'visible';
+  details.querySelector('.chart-readout').textContent = reading.text;
+}
+
+function clearReading(key) {
+  if (chartPick.delete(key)) paintHistory(key);
+}
+
+const plotKey = (target) => target.closest?.('.chart-plot')?.closest('details.history').dataset.key;
+
+document.addEventListener('pointermove', showReading);
+// A tapped reading stays until a tap elsewhere.
+document.addEventListener('pointerdown', (event) => {
+  const tapped = plotKey(event.target);
+  [...chartPick.keys()].filter(key => key !== tapped).forEach(clearReading);
+  showReading(event);
+});
+// The touch turned into a page scroll, so it wasn't a pick.
+document.addEventListener('pointercancel', (event) => {
+  const key = plotKey(event.target);
+  if (key) clearReading(key);
+});
+document.addEventListener('pointerout', (event) => {
+  const plot = event.target.closest?.('.chart-plot');
+  // A tap leaves immediately on touch screens; keep its reading visible there.
+  if (!plot || event.pointerType !== 'mouse' || plot.contains(event.relatedTarget)) return;
+  clearReading(plotKey(plot));
+});
+
+// Replacing the cards must not throw keyboard focus off a History toggle.
+function setCards(container, html) {
+  const focused = container.contains(document.activeElement)
+    ? document.activeElement.closest('details.history')?.dataset.key
+    : null;
+  container.innerHTML = html;
+  if (focused) {
+    container.querySelector(`details.history[data-key="${CSS.escape(focused)}"] summary`)
+      ?.focus({ preventScroll: true });
+  }
+}
+
+function compactCard({ tag, label, note, history }) {
+  return `
+    <div class="card card-compact">
+      <div class="card-head">
+        <span class="label">${label}</span>
+      </div>
+      <div class="note">${note}</div>
+      ${historyBlock(history)}
+    </div>
+  `;
+}
+
+function meterCard({ label, percent, statusText, sub, expectedPercent, note, valueText, history }) {
+  const status = severityToStatus(statusText, percent);
+  const color = STATUS_COLOR[status];
+  const pct = Math.max(0, Math.min(100, percent));
+  const hasPace = expectedPercent != null;
+  const expPct = hasPace ? Math.max(0, Math.min(100, expectedPercent)) : 0;
+  const noteHtml = note ? `<div class="note">${note}</div>` : '';
+  return `
+    <div class="card">
+      <div class="card-head">
+        <span class="label">${label}</span>
+        <span class="status-pill"><span class="status-dot" style="background:${color}"></span>${pct.toFixed(0)}%</span>
+      </div>
+      <div class="value${valueText ? '' : ' value-pct'}">${valueText ?? pct.toFixed(0) + '%'}</div>
+      <div class="meter-bar">
+        <div class="meter-track"><div class="meter-fill" style="width:${pct}%;background:${color}"></div></div>
+        ${hasPace ? `<div class="meter-expected" style="left:${expPct}%"></div>` : ''}
+      </div>
+      ${hasPace ? `<div class="meter-pace-track"><div class="meter-pace-fill" style="width:${expPct}%"></div></div>` : ''}
+      <div class="sub">${sub}</div>
+      ${noteHtml}
+      ${historyBlock(history)}
+    </div>
+  `;
+}
+
+// Reflect the worst meter in the tab so a backgrounded tab shows status at a glance.
+function setFavicon(color) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 32;
+  const ctx = c.getContext('2d');
+  ctx.beginPath();
+  ctx.arc(16, 16, 13, 0, 2 * Math.PI);
+  ctx.fillStyle = color;
+  ctx.fill();
+  let link = document.querySelector('link[rel="icon"][data-dynamic]');
+  if (!link) {
+    // Drop the static icon links so there is no ambiguity over which favicon wins.
+    document.querySelectorAll('link[rel~="icon"]').forEach(el => el.remove());
+    link = document.createElement('link');
+    link.rel = 'icon';
+    link.dataset.dynamic = '1';
+    document.head.appendChild(link);
+  }
+  link.href = c.toDataURL('image/png');
+}
+
+function cssVar(name) {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
+
+let latestMeters = [];
+
+function storedTitleSettings() {
+  try {
+    const mode = localStorage.getItem('title-mode');
+    const text = localStorage.getItem('title-text') || '';
+    return { mode: mode === 'custom' ? 'custom' : 'percentages', text };
+  } catch (err) {
+    return { mode: 'percentages', text: '' };
+  }
+}
+
+function applyWindowTitle(meters = latestMeters) {
+  const settings = storedTitleSettings();
+  if (settings.mode === 'custom' && settings.text.trim()) {
+    document.title = settings.text.trim();
+  } else if (meters.length) {
+    document.title = meters.map(m => `${m.tag} ${Math.round(m.percent)}%`).join(' · ');
+  } else {
+    document.title = 'Usage';
+  }
+}
+
+function updateTab(meters) {
+  latestMeters = meters;
+  applyWindowTitle(meters);
+  // Favicon reflects only the resettable limits — the ones worth acting on.
+  const dotted = meters.filter(m => m.dot);
+  if (!dotted.length) return;
+  const worst = dotted.reduce((a, b) => (b.percent > a.percent ? b : a));
+  setFavicon(cssVar('--' + worst.status) || '#888');
+}
+
+async function refresh() {
+  showFreeResets();
+  const errorEl = document.getElementById('error');
+  const claudeSection = document.getElementById('claude-section');
+  const claudeCardsEl = document.getElementById('claude-cards');
+  const claudeUpdatedEl = document.getElementById('claude-updated');
+  const codexSection = document.getElementById('codex-section');
+  const codexCardsEl = document.getElementById('codex-cards');
+  const codexUpdatedEl = document.getElementById('codex-updated');
+  const antigravitySection = document.getElementById('antigravity-section');
+  const antigravityCardsEl = document.getElementById('antigravity-cards');
+  const antigravityUpdatedEl = document.getElementById('antigravity-updated');
+  const updatedText = 'updated ' + new Date().toLocaleTimeString('en-US');
+
+  const results = await Promise.allSettled([
+    isProviderEnabled('claude') ? fetch('/api/usage', { cache: 'no-store' }) : Promise.resolve(null),
+    isProviderEnabled('codex') ? fetch('/api/codex/usage', { cache: 'no-store' }) : Promise.resolve(null),
+    isProviderEnabled('antigravity') ? fetch('/api/antigravity/usage', { cache: 'no-store' }) : Promise.resolve(null),
+  ]);
+
+  let visibleSections = 0;
+  let lastError = null;
+
+  // Collect every rendered meter so the tab can list each one and dot the worst.
+  // dot:false meters (the monthly credit cap) still show in the title but never
+  // drive the favicon — a depleted cap you can't reset shouldn't nag all month.
+  const meters = [];
+  function render(opts) {
+    const p = opts.percent ?? 0;
+    meters.push({ tag: opts.tag, percent: p, status: severityToStatus(opts.statusText, p), dot: opts.dot !== false });
+    return meterCard(opts);
+  }
+  function renderCompact(opts) {
+    meters.push({ tag: opts.tag, percent: 0, status: 'good', dot: false });
+    return compactCard(opts);
+  }
+  // For states with no meaningful percent (e.g. an unlimited cap) — shown as a
+  // card, but left out of the tab title/favicon since there's nothing to report.
+  function renderNote(opts) {
+    return compactCard(opts);
+  }
+
+  if (isProviderEnabled('claude')) try {
+    const res = results[0].status === 'fulfilled' ? results[0].value : null;
+    if (!res) throw results[0].reason;
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Unknown error');
+
+    const limitsByKind = Object.fromEntries((data.limits || []).map(l => [l.kind, l]));
+    const sessionLimit = limitsByKind.session;
+    const weeklyLimit = limitsByKind.weekly_all;
+
+    const cards = [];
+
+    const sessionResetsAt = data.five_hour?.resets_at ?? sessionLimit?.resets_at;
+    const sessionPace = expectedProgress(sessionResetsAt, FIVE_HOURS_MS);
+    cards.push(render({
+      tag: '5h',
+      label: '5-hour window (session)',
+      percent: data.five_hour?.utilization ?? sessionLimit?.percent ?? 0,
+      statusText: sessionLimit?.severity,
+      sub: subLine(fmtReset(sessionResetsAt), fmtPace(sessionPace)),
+      expectedPercent: sessionPace,
+      history: windowHistory('session', sessionResetsAt, FIVE_HOURS_MS),
+    }));
+
+    const weeklyResetsAt = data.seven_day?.resets_at ?? weeklyLimit?.resets_at;
+    const weeklyPace = expectedProgress(weeklyResetsAt, SEVEN_DAYS_MS);
+    cards.push(render({
+      tag: '7d',
+      label: 'Weekly limit (7 days)',
+      percent: data.seven_day?.utilization ?? weeklyLimit?.percent ?? 0,
+      statusText: weeklyLimit?.severity,
+      sub: subLine(fmtReset(weeklyResetsAt), fmtPace(weeklyPace)),
+      expectedPercent: weeklyPace,
+      history: windowHistory('weekly', weeklyResetsAt, SEVEN_DAYS_MS),
+    }));
+
+    // Per-model weekly caps (e.g. Fable) arrive as `weekly_scoped` limits; their
+    // share of the overall weekly limit is matched by index in `weekly_scoped_shares`.
+    (data.limits || []).forEach((limit, index) => {
+      if (limit.kind !== 'weekly_scoped') return;
+      const scopeName = limit.scope?.model?.display_name || limit.scope?.surface;
+      const name = scopeName || 'Scoped';
+      const share = (data.weekly_scoped_shares || []).find(s => s.limit_index === index);
+      const pace = expectedProgress(limit.resets_at, SEVEN_DAYS_MS);
+      cards.push(render({
+        tag: name,
+        label: `Weekly limit — ${escapeHtml(name)}`,
+        percent: limit.percent ?? 0,
+        statusText: limit.severity,
+        sub: subLine(fmtReset(limit.resets_at), fmtPace(pace)),
+        expectedPercent: pace,
+        // The server records no history for a limit it can't name.
+        history: scopeName && windowHistory(scopedMetricId(scopeName), limit.resets_at, SEVEN_DAYS_MS),
+        note: share
+          ? `Capped at ${share.allowance_percent_of_weekly}% of the weekly limit; ${share.used_percent_of_weekly}% of the weekly limit used so far.`
+          : '',
+      }));
+    });
+
+    if (data.extra_usage?.is_enabled) {
+      const eu = data.extra_usage;
+      const month = nextMonthBoundsUTC();
+      const monthEnd = eu.resets_at ? new Date(eu.resets_at).getTime() : month.end;
+      const creditsHistory = {
+        key: 'extra_usage',
+        start: monthEnd - (month.end - month.start),
+        end: monthEnd,
+        resets: true,
+        assumed: !eu.resets_at,
+        pace: eu.monthly_limit != null,
+        money: {
+          limit: eu.monthly_limit == null ? null : Number(eu.monthly_limit),
+          currency: eu.currency,
+          decimals: eu.decimal_places,
+        },
+      };
+      if (eu.monthly_limit == null) {
+        cards.push(renderNote({
+          tag: '€',
+          label: 'Extra usage credits',
+          note: `Unlimited — spent ${fmtMoney(eu.used_credits, eu.currency, eu.decimal_places)} this month.`,
+          history: creditsHistory,
+        }));
+      } else if (Number(eu.monthly_limit) === 0) {
+        cards.push(renderCompact({
+          tag: '€',
+          label: 'No extra usage credits',
+          note: `Monthly limit set to ${fmtMoney(0, eu.currency, 0)}.`,
+        }));
+      } else {
+        const euValue = `${fmtMoney(eu.used_credits, eu.currency, eu.decimal_places)} <span class="value-of">of ${fmtMoney(eu.monthly_limit, eu.currency, eu.decimal_places)}</span>`;
+        let resetSub = '';
+        let euPace = null;
+        let euNote = '';
+        if (eu.resets_at) {
+          resetSub = fmtReset(eu.resets_at);
+          euPace = expectedProgress(eu.resets_at, nextMonthBoundsUTC().end - nextMonthBoundsUTC().start);
+        } else {
+          const { start, end } = nextMonthBoundsUTC();
+          resetSub = fmtReset(new Date(end).toISOString());
+          euPace = Math.max(0, Math.min(100, ((Date.now() - start) / (end - start)) * 100));
+          euNote = 'Not explicitly reported, assuming calendar-month reset.';
+        }
+        cards.push(render({
+          tag: '€',
+          dot: false,
+          label: 'Extra usage credits',
+          percent: eu.utilization ?? 0,
+          statusText: data.spend?.severity,
+          valueText: euValue,
+          sub: subLine(resetSub, fmtPace(euPace)),
+          expectedPercent: euPace,
+          history: creditsHistory,
+          note: euNote,
+        }));
+      }
+    }
+
+    setCards(claudeCardsEl, cards.join(''));
+    const fetchedAt = res.headers.get('X-Data-Fetched-At');
+    const stale = res.headers.get('X-Data-Stale') === 'true';
+    claudeUpdatedEl.textContent = stale && fetchedAt
+      ? `cached ${new Date(fetchedAt).toLocaleTimeString('en-US')} — temporarily unavailable`
+      : updatedText;
+    claudeSection.classList.remove('hidden');
+    visibleSections += 1;
+  } catch (err) {
+    claudeSection.classList.add('hidden');
+    claudeCardsEl.innerHTML = '';
+    lastError = err;
+  }
+
+  if (isProviderEnabled('codex')) try {
+    const res = results[1].status === 'fulfilled' ? results[1].value : null;
+    if (!res) throw results[1].reason;
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Unknown error');
+
+    const limits = Array.isArray(data.codex?.windows) ? data.codex.windows : data.limits;
+    if (!Array.isArray(limits) || !limits.length) throw new Error('Codex returned no rate-limit windows');
+
+    const cards = limits
+      .filter(limit => Number.isFinite(limit?.percent))
+      .map((limit) => {
+        const resetsAt = limit.resets_at;
+        const windowMs = (limit.window_minutes || 0) * 60 * 1000;
+        const expected = windowMs ? expectedProgress(resetsAt, windowMs) : null;
+        return render({
+          tag: fmtWindowDuration(limit.window_minutes) || 'codex',
+          label: limit.label || 'Codex rate limit',
+          percent: limit.percent,
+          statusText: limit.severity,
+          sub: subLine(fmtReset(resetsAt), fmtPace(expected)),
+          expectedPercent: expected,
+          history: windowHistory(codexMetricId(limit), resetsAt, windowMs),
+        });
+      });
+    const individualLimit = data.codex?.individual_limit;
+    if (individualLimit && Number.isFinite(individualLimit.percent)) {
+      const valueText = individualLimit.used != null
+        ? `${fmtCount(individualLimit.used)} <span class="value-of">of ${fmtCount(individualLimit.limit)} credits</span>`
+        : undefined;
+      cards.push(render({
+        tag: 'ind',
+        dot: false,
+        label: 'Individual usage limit',
+        percent: individualLimit.percent,
+        valueText,
+        sub: subLine(fmtReset(individualLimit.resets_at)),
+        // Its window length isn't reported, so there is no even-pace line.
+        history: {
+          ...windowHistory('codex_individual', individualLimit.resets_at),
+          end: individualLimit.resets_at ? new Date(individualLimit.resets_at).getTime() : Date.now(),
+          resets: Boolean(individualLimit.resets_at),
+        },
+      }));
+    }
+
+    if (!cards.length) throw new Error('Codex returned no usable rate-limit windows');
+    setCards(codexCardsEl, cards.join(''));
+    codexUpdatedEl.textContent = updatedText;
+    codexSection.classList.remove('hidden');
+    visibleSections += 1;
+  } catch (err) {
+    codexSection.classList.add('hidden');
+    codexCardsEl.innerHTML = '';
+    lastError = err;
+  }
+
+  if (isProviderEnabled('antigravity')) try {
+    const res = results[2].status === 'fulfilled' ? results[2].value : null;
+    if (!res) throw results[2].reason;
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Unknown error');
+
+    const models = Array.isArray(data.antigravity?.models) ? data.antigravity.models : data.limits;
+    const cards = Array.isArray(models)
+      ? models
+        .filter(model => Number.isFinite(model?.percent))
+        .map((model) => {
+          const resetsAt = model.resets_at;
+          const windowMs = (model.window_minutes || 0) * 60 * 1000;
+          const expected = windowMs ? expectedProgress(resetsAt, windowMs) : null;
+          return render({
+            tag: antigravityModelTag(model),
+            label: escapeHtml(model.label || 'Antigravity model'),
+            percent: model.percent,
+            statusText: model.severity,
+            sub: subLine(fmtReset(resetsAt), fmtPace(expected)),
+            expectedPercent: expected,
+            history: windowHistory(model.kind, resetsAt, windowMs),
+          });
+        })
+      : [];
+
+    const promptCredits = data.antigravity?.prompt_credits;
+    if (promptCredits && Number.isFinite(promptCredits.percent)) {
+      const valueText = promptCredits.used != null
+        ? `${fmtCount(promptCredits.used)} <span class="value-of">of ${fmtCount(promptCredits.limit)} credits</span>`
+        : undefined;
+      cards.push(render({
+        tag: 'ag cr',
+        dot: false,
+        label: 'Prompt credits',
+        percent: promptCredits.percent,
+        valueText,
+        sub: subLine(`${fmtCount(promptCredits.available)} remaining`),
+        history: {
+          ...windowHistory('antigravity_prompt_credits', null),
+          end: Date.now(),
+          resets: false,
+        },
+      }));
+    }
+
+    if (!cards.length) throw new Error('Antigravity returned no usable quota data');
+    setCards(antigravityCardsEl, cards.join(''));
+    antigravityUpdatedEl.textContent = updatedText;
+    antigravitySection.classList.remove('hidden');
+    visibleSections += 1;
+  } catch (err) {
+    antigravitySection.classList.add('hidden');
+    antigravityCardsEl.innerHTML = '';
+    lastError = err;
+  }
+
+  if (visibleSections) {
+    errorEl.classList.add('hidden');
+    updateTab(meters);
+  } else {
+    errorEl.textContent = 'Failed to load usage data: ' + (lastError?.message || 'No available usage source.');
+    errorEl.classList.remove('hidden');
+    latestMeters = [];
+    applyWindowTitle();
+    setFavicon(cssVar('--text-muted') || '#888');
+  }
+}
+
+refresh();
+setInterval(refresh, 30000);
+
+// The half-filled circle represents the automatic setting: follow the system's
+// light/dark preference. The button itself cycles automatic → light → dark.
+const THEME_ICON = {
+  auto: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18V3z" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="9"/></svg>',
+  dark: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>',
+  light: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4"/></svg>',
+};
+
+const THEME_NAME = { auto: 'Automatic', dark: 'Dark', light: 'Light' };
+const NEXT_THEME = { auto: 'light', light: 'dark', dark: 'auto' };
+
+function storedTheme() {
+  try {
+    const theme = localStorage.getItem('theme');
+    return theme === 'dark' || theme === 'light' ? theme : null;
+  } catch (err) {
+    return null;
+  }
+}
+
+function selectedTheme() {
+  return storedTheme() || 'auto';
+}
+
+function applyTheme(theme, selected) {
+  const root = document.documentElement;
+  root.dataset.theme = theme;
+
+  // Keep the PWA/browser chrome in step with the page background.
+  const page = getComputedStyle(root).getPropertyValue('--page').trim();
+  if (page) document.querySelector('meta[name="theme-color"]').setAttribute('content', page);
+
+  const btn = document.getElementById('theme-btn');
+  const next = NEXT_THEME[selected];
+  btn.innerHTML = THEME_ICON[selected];
+  btn.title = `Theme: ${THEME_NAME[selected]}. Switch to ${THEME_NAME[next]}.`;
+  btn.setAttribute('aria-label', btn.title);
+}
+
+function applySelectedTheme(selected) {
+  const theme = selected === 'auto'
+    ? (darkQuery.matches ? 'dark' : 'light')
+    : selected;
+  applyTheme(theme, selected);
+}
+
+document.getElementById('theme-btn').addEventListener('click', () => {
+  const next = NEXT_THEME[selectedTheme()];
+  try {
+    if (next === 'auto') localStorage.removeItem('theme');
+    else localStorage.setItem('theme', next);
+  } catch (err) {
+    // Storage blocked — the choice still applies for this page load.
+  }
+  applySelectedTheme(next);
+});
+
+// Until a choice is made, keep following the OS even while the page stays open.
+// Held in a variable on purpose: an unreferenced MediaQueryList can be collected
+// and stop firing in older WebKit, which is exactly where this runs as a PWA.
+const darkQuery = matchMedia('(prefers-color-scheme: dark)');
+darkQuery.addEventListener('change', (event) => {
+  if (selectedTheme() === 'auto') applySelectedTheme('auto');
+});
+
+applySelectedTheme(selectedTheme());
+
+const titleInput = document.getElementById('title-input');
+const titleModeInputs = document.querySelectorAll('input[name="title-mode"]');
+const titleSettings = document.querySelector('.title-settings');
+
+function isIosStandalonePwa() {
+  const isIos = /iPad|iPhone|iPod/.test(navigator.userAgent)
+    || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const isStandalone = navigator.standalone === true
+    || matchMedia('(display-mode: standalone)').matches;
+  return isIos && isStandalone;
+}
+
+function applyTitleSettings() {
+  const settings = storedTitleSettings();
+  titleModeInputs.forEach(input => { input.checked = input.value === settings.mode; });
+  titleInput.value = settings.text;
+  titleInput.disabled = settings.mode !== 'custom';
+  applyWindowTitle();
+}
+
+titleModeInputs.forEach(input => input.addEventListener('change', () => {
+  try { localStorage.setItem('title-mode', input.value); } catch (err) { /* Storage blocked. */ }
+  applyTitleSettings();
+  if (input.value === 'custom') {
+    requestAnimationFrame(() => titleInput.focus());
+  }
+}));
+
+titleInput.addEventListener('input', () => {
+  try { localStorage.setItem('title-text', titleInput.value); } catch (err) { /* Storage blocked. */ }
+  applyWindowTitle();
+});
+
+applyTitleSettings();
+if (isIosStandalonePwa()) titleSettings.classList.add('hidden');
+
+const paceDisplayInputs = document.querySelectorAll('input[name="pace-display"]');
+let paceDisplay = 'bar';
+try {
+  if (localStorage.getItem('pace-display') === 'marker') paceDisplay = 'marker';
+} catch (err) { /* Storage blocked. */ }
+document.documentElement.dataset.paceDisplay = paceDisplay;
+paceDisplayInputs.forEach(input => {
+  input.checked = input.value === paceDisplay;
+  input.addEventListener('change', () => {
+    if (!input.checked) return;
+    document.documentElement.dataset.paceDisplay = input.value;
+    try { localStorage.setItem('pace-display', input.value); } catch (err) { /* Storage blocked. */ }
+  });
+});
+
+function urlBase64ToUint8Array(base64String) {
+  const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const rawData = atob(base64);
+  const output = new Uint8Array(rawData.length);
+  for (let i = 0; i < rawData.length; i++) output[i] = rawData.charCodeAt(i);
+  return output;
+}
+
+async function updateNotifyButton() {
+  const btn = document.getElementById('notify-btn');
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+    btn.classList.add('hidden');
+    return;
+  }
+  if (Notification.permission === 'denied') {
+    btn.textContent = 'Notifications blocked';
+    btn.disabled = true;
+    return;
+  }
+  const reg = await navigator.serviceWorker.ready;
+  const sub = await reg.pushManager.getSubscription();
+  btn.textContent = sub ? 'Notifications enabled' : 'Enable notifications';
+  btn.disabled = !!sub;
+}
+
+async function enableNotifications() {
+  const btn = document.getElementById('notify-btn');
+  btn.disabled = true;
+  btn.textContent = 'Enabling…';
+  try {
+    const permission = await Notification.requestPermission();
+    if (permission !== 'granted') {
+      await updateNotifyButton();
+      return;
+    }
+    const reg = await navigator.serviceWorker.ready;
+    const keyRes = await fetch('/api/vapid-public-key');
+    const { publicKey } = await keyRes.json();
+    const sub = await reg.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: urlBase64ToUint8Array(publicKey),
+    });
+    await fetch('/api/subscribe', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(sub),
+    });
+  } catch (err) {
+    console.error('Failed to enable notifications:', err);
+  }
+  await updateNotifyButton();
+}
+
+document.getElementById('notify-btn').addEventListener('click', enableNotifications);
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').then((reg) => {
+      updateNotifyButton();
+
+      // Reload once a new SW takes over, so an already-open tab can't keep
+      // rendering the old build after an update.
+      let refreshed = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (refreshed) return;
+        refreshed = true;
+        window.location.reload();
+      });
+
+      // Force an update check whenever the app is foregrounded — a backgrounded
+      // PWA can be suspended for a long time without ever re-checking for updates.
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') reg.update();
+      });
+    });
+  });
+}
+</script>
+</body>
+</html>
