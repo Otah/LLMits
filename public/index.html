@@ -298,21 +298,18 @@
     color: var(--text-muted);
     opacity: 0.55;
   }
-  .history {
-    margin-top: 4px;
-    font-size: 12px;
-    color: var(--text-muted);
-  }
-  .card-compact .history {
-    margin-top: 0;
-  }
-  .history summary {
+  .card[data-key] {
     cursor: pointer;
-    width: fit-content;
-    padding: 6px 12px 6px 0;
+  }
+  .card[data-key]:focus-visible {
+    outline: 2px solid var(--text-muted);
+    outline-offset: 2px;
   }
   .history-body {
-    margin-top: 2px;
+    margin-top: 8px;
+    font-size: 12px;
+    color: var(--text-muted);
+    cursor: default;
   }
   .chart-readout {
     color: var(--text-secondary);
@@ -410,8 +407,7 @@
   .hidden { display: none; }
 
   /* Phones: the same information in fewer lines. The big percentage that repeats
-     the status pill is dropped, the History toggle moves up beside the reset
-     line, and spacing shrinks. */
+     the status pill is dropped, and spacing shrinks. */
   @media (max-width: 600px) {
     .page {
       padding: calc(10px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));
@@ -446,11 +442,7 @@
     .note { font-size: 11px; order: 2; }
     .card-compact { padding: 6px 12px; }
     .card-compact > .note { grid-column: 1; order: 0; }
-    .history { margin-top: 0; order: 1; }
-    .card > .history:not([open]) { grid-column: 2; justify-self: end; }
-    .history summary { padding: 4px 0 0 8px; }
-    .card > .history[open] summary { padding-left: 0; }
-    .card-compact .history summary { padding-top: 0; }
+    .history-body { order: 1; margin-top: 6px; }
     .chart-plot { height: 80px; }
     .title-settings { margin-top: 14px; padding-top: 10px; }
     .actions-row { margin-top: 14px; }
@@ -707,16 +699,17 @@ function scopedMetricId(name) {
   return `weekly_${String(name).toLowerCase().replace(/[^a-z0-9]+/g, '_')}`;
 }
 
-function historyBlock(spec) {
+// Cards with history are clickable: one click opens the chart, the next closes it.
+function cardAttrs(spec) {
   if (!spec) return '';
   historySpecs.set(spec.key, spec);
   const open = openHistory.has(spec.key);
-  return `
-    <details class="history" data-key="${escapeHtml(spec.key)}"${open ? ' open' : ''}>
-      <summary>History</summary>
-      <div class="history-body">${open ? chartHtml(spec.key) : ''}</div>
-    </details>
-  `;
+  return ` data-key="${escapeHtml(spec.key)}" role="button" tabindex="0" aria-expanded="${open}"`;
+}
+
+function historyBlock(spec) {
+  if (!spec || !openHistory.has(spec.key)) return '';
+  return `<div class="history-body">${chartHtml(spec.key)}</div>`;
 }
 
 function fmtChartTime(ms, spanMs, withTime = true) {
@@ -803,7 +796,7 @@ function chartHtml(key) {
 }
 
 function paintHistory(key) {
-  document.querySelectorAll(`details.history[open][data-key="${CSS.escape(key)}"] .history-body`)
+  document.querySelectorAll(`.card[data-key="${CSS.escape(key)}"] .history-body`)
     .forEach(body => { body.innerHTML = chartHtml(key); });
 }
 
@@ -821,27 +814,42 @@ async function loadHistory(key) {
   paintHistory(key);
 }
 
-// `toggle` doesn't bubble, hence capture. It also fires when a re-render inserts
-// an already-open chart, which is what keeps open charts up to date.
-document.addEventListener('toggle', (event) => {
-  const details = event.target;
-  if (!details.matches('details.history') || !details.isConnected) return;
-  if (details.open) {
-    openHistory.add(details.dataset.key);
-    paintHistory(details.dataset.key);
-    loadHistory(details.dataset.key);
-  } else {
-    openHistory.delete(details.dataset.key);
-    chartPick.delete(details.dataset.key);
+function toggleHistory(card) {
+  const key = card.dataset.key;
+  if (openHistory.has(key)) {
+    openHistory.delete(key);
+    chartPick.delete(key);
+    card.setAttribute('aria-expanded', 'false');
+    card.querySelector('.history-body')?.remove();
+    return;
   }
-}, true);
+  openHistory.add(key);
+  card.setAttribute('aria-expanded', 'true');
+  card.insertAdjacentHTML('beforeend', historyBlock(historySpecs.get(key)));
+  loadHistory(key);
+}
+
+document.addEventListener('click', (event) => {
+  const card = event.target.closest('.card[data-key]');
+  // Clicks on the open chart pick a reading; they must not close the card.
+  if (!card || event.target.closest('.history-body')) return;
+  toggleHistory(card);
+});
+
+document.addEventListener('keydown', (event) => {
+  if (event.key !== 'Enter' && event.key !== ' ') return;
+  const card = event.target.closest?.('.card[data-key]');
+  if (!card || card !== event.target) return;
+  event.preventDefault();
+  toggleHistory(card);
+});
 
 function showReading(event) {
   const plot = event.target.closest?.('.chart-plot');
   if (!plot) return;
   const rect = plot.getBoundingClientRect();
   const at = ((event.clientX - rect.left) / rect.width) * 100;
-  const details = plot.closest('details.history');
+  const details = plot.closest('.card[data-key]');
   const reading = nearest(chartHover.get(details.dataset.key), 'x', at);
   chartPick.set(details.dataset.key, reading.t);
   const cursor = plot.querySelector('.chart-cursor');
@@ -858,7 +866,7 @@ function clearReading(key) {
   if (chartPick.delete(key)) paintHistory(key);
 }
 
-const plotKey = (target) => target.closest?.('.chart-plot')?.closest('details.history').dataset.key;
+const plotKey = (target) => target.closest?.('.chart-plot')?.closest('.card[data-key]').dataset.key;
 
 document.addEventListener('pointermove', showReading);
 // A tapped reading stays until a tap elsewhere.
@@ -879,21 +887,22 @@ document.addEventListener('pointerout', (event) => {
   clearReading(plotKey(plot));
 });
 
-// Replacing the cards must not throw keyboard focus off a History toggle.
+// Replacing the cards must not throw keyboard focus off a card.
 function setCards(container, html) {
   const focused = container.contains(document.activeElement)
-    ? document.activeElement.closest('details.history')?.dataset.key
+    ? document.activeElement.closest('.card[data-key]')?.dataset.key
     : null;
   container.innerHTML = html;
   if (focused) {
-    container.querySelector(`details.history[data-key="${CSS.escape(focused)}"] summary`)
+    container.querySelector(`.card[data-key="${CSS.escape(focused)}"]`)
       ?.focus({ preventScroll: true });
   }
+  openHistory.forEach(loadHistory);
 }
 
 function compactCard({ tag, label, note, history }) {
   return `
-    <div class="card card-compact">
+    <div class="card card-compact"${cardAttrs(history)}>
       <div class="card-head">
         <span class="label">${label}</span>
       </div>
@@ -911,7 +920,7 @@ function meterCard({ label, percent, statusText, sub, expectedPercent, note, val
   const expPct = hasPace ? Math.max(0, Math.min(100, expectedPercent)) : 0;
   const noteHtml = note ? `<div class="note">${note}</div>` : '';
   return `
-    <div class="card">
+    <div class="card"${cardAttrs(history)}>
       <div class="card-head">
         <span class="label">${label}</span>
         <span class="status-pill"><span class="status-dot" style="background:${color}"></span>${pct.toFixed(0)}%</span>

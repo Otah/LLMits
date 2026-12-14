@@ -18,7 +18,7 @@ services available on the machine are shown in the UI.
   (currently its 5-hour and 7-day windows).
 - **Antigravity limits** — quota windows and prompt credits reported by the
   local Antigravity CLI (`agy usage`) or a running Antigravity language server.
-- **Usage history** — each card has a collapsed *History* chart of the current
+- **Usage history** — click a card to open or close a chart of its current
   window, with an even-pace line where the window and limit are known; extra
   usage credits are charted as money (see
   [Usage history](#usage-history)).
