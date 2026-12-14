@@ -20,10 +20,14 @@ the two services is available on a machine, the UI shows only that section.
   window, with an even-pace line where the window and limit are known; extra
   usage credits are charted as money (see
   [Usage history](#usage-history)).
+- **Free limit resets** — a line under each provider with the number of unused
+  free resets and the soonest expiry; the dashboard never redeems them. Claude
+  resets are opt-in (see [Free limit resets](#free-limit-resets)).
 - **Installable PWA** — icon set, web manifest, and a service worker with an
   offline shell fallback.
 - **Push notifications** — optional browser notifications when a limit crosses
-  70% / 90% / 100%, and again when the window resets.
+  70% / 90% / 100%, again when the window resets, and before a free reset
+  expires.
 - **Light / dark theme** — cycles between automatic (system preference), light,
   and dark; manual choices are remembered in `localStorage`.
 - **Polite by default** — responses are cached and failures are backed off so
@@ -76,6 +80,7 @@ Credentials are only ever read, never written or logged.
 | Setting | Where | Default | Purpose |
 | --- | --- | --- | --- |
 | `PORT` | environment variable | `3600` | Port the server listens on. |
+| `CLAUDE_RESETS` | environment variable | unset | `1` looks up free Claude resets; read [Free limit resets](#free-limit-resets) first. |
 | `CACHE_TTL_MS` | constant in `server.js` | 3 minutes | How long a successful upstream response is reused, and the background refresh cadence. |
 | `ERROR_BACKOFF_MS` | constant in `server.js` | 60 seconds | How long to wait after a failed upstream request before retrying. |
 
@@ -87,6 +92,7 @@ Credentials are only ever read, never written or logged.
 | `GET` | `/api/usage` | Claude usage, proxied from `https://api.anthropic.com/api/oauth/usage`. |
 | `GET` | `/api/codex/usage` | Codex rate-limit windows, via the local Codex app-server. |
 | `GET` | `/api/history?metric=…&since=…` | Recorded readings of one metric; see [Usage history](#usage-history). |
+| `GET` | `/api/resets` | Unused free resets per provider; see [Free limit resets](#free-limit-resets). |
 | `GET` | `/api/vapid-public-key` | VAPID public key, used by the browser to subscribe to push. |
 | `POST` | `/api/subscribe` | Register a push subscription. |
 | `POST` | `/api/unsubscribe` | Remove a push subscription. |
@@ -127,8 +133,36 @@ and all git-ignored:
 - `vapid-keys.json` — created on first start if absent. **This is a keypair;
   don't commit or share it.** Deleting it invalidates existing subscriptions.
 - `subscriptions.json` — the registered browser endpoints.
-- `notify-state.json` — which thresholds have already fired, so restarts don't
-  re-notify.
+- `notify-state.json` — which thresholds and reset expiry warnings have already
+  fired, so restarts don't re-notify.
+
+## Free limit resets
+
+Under each provider the dashboard shows its unused free limit resets, for
+example *1 free reset · expires in 5d 22h (at Thu 23:00)* or *3 free resets · 2
+expire in 5d 22h (at Thu 23:00)* (the soonest expiry and how many go then).
+
+Push subscribers are warned when resets are within 48 hours of expiring, once
+per expiry time; resets with no reported expiry are never announced. This is
+best effort: a warning is retried only if no subscriber could be reached, and it
+is based on the last good reading, so it can mention a reset used since then.
+
+`GET /api/resets` returns
+`{ "claude": { "count", "expiresAt", "expiringCount" }, "codex": … }`.
+`expiresAt` is the soonest known expiry as an ISO time, or `null`. A provider is
+`null` when there is nothing to show: no resets, lookup off or failing since the
+start, or a last good reading older than 24 hours.
+
+- **Codex** resets come with the rate limits from the Codex app-server. It may
+  report a count without any expiry dates.
+- **Claude** resets are off unless the server runs with `CLAUDE_RESETS=1`.
+  Anthropic only reports them to Claude Code: the server then asks
+  `/api/oauth/usage` with an undocumented parameter and **identifies itself with
+  a Claude Code `User-Agent`**, using your Claude Code token. This can stop
+  working at any time; decide for yourself whether you are comfortable with it.
+  The lookup is a separate request once an hour (also after a failure), so a
+  redeemed reset can stay on screen that long. If lookups keep failing, the last
+  good reading is kept for at most 24 hours; the server log says why.
 
 ## Usage history
 
@@ -189,7 +223,8 @@ stuck returning `429` for a while. To avoid making that worse, the server:
 ```
 server.js                    Express server, API proxy, notification logic
 history.js                   Usage history: recording, retention, chart series
-test/                        Tests for the usage history
+resets.js                    Free limit resets: parsing and expiry warnings
+test/                        Tests for usage history and free resets
 public/index.html            The entire no-build dashboard (HTML/CSS/JS)
 public/sw.js                 Service worker: offline shell, push handling
 public/manifest.webmanifest  PWA manifest
@@ -201,9 +236,9 @@ public/icons/                Icon set (favicon, apple-touch, maskable)
 
 See [AGENTS.md](AGENTS.md) for repository conventions. The short version: keep
 it simple — plain Node, plain HTML/CSS/JS, and existing dependencies over new
-build tooling. Only the usage history has automated tests (`npm test`), so
-exercise the affected endpoint or UI path manually, and run `npm run check` and
-`npm test` before opening a PR.
+build tooling. Only the usage history and free resets have automated tests
+(`npm test`), so exercise the affected endpoint or UI path manually, and run
+`npm run check` and `npm test` before opening a PR.
 
 ## License
 
