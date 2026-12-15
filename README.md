@@ -277,4 +277,4 @@ build tooling. Only the usage history and free resets have automated tests
 
 ## License
 
-[MIT](LICENSE) © Ota Hauptmann and contributors
+[MIT](LICENSE) © Ota Hauptmann, Roman Žydyk and contributors

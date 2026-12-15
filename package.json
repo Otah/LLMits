@@ -5,6 +5,7 @@
   "description": "LLM + limits. A tiny local dashboard for Claude Code and Codex usage limits.",
   "license": "MIT",
   "author": "Ota Hauptmann <ota@haup.cz>",
+  "contributors": ["Roman Žydyk"],
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Otah/LLMits.git"
