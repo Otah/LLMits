@@ -650,11 +650,6 @@ function expectedProgress(resetsAtIso, durationMs) {
   return Math.max(0, Math.min(100, frac * 100));
 }
 
-function fmtPace(expected) {
-  if (expected == null) return '';
-  return `expected ~${expected.toFixed(0)}% by now`;
-}
-
 function fmtWindowDuration(minutes) {
   if (!Number.isFinite(minutes) || minutes <= 0) return null;
   if (minutes % 1440 === 0) return `${minutes / 1440}d`;
@@ -1057,7 +1052,7 @@ async function refresh() {
       label: '5-hour window (session)',
       percent: data.five_hour?.utilization ?? sessionLimit?.percent ?? 0,
       statusText: sessionLimit?.severity,
-      sub: subLine(fmtReset(sessionResetsAt), fmtPace(sessionPace)),
+      sub: subLine(fmtReset(sessionResetsAt)),
       expectedPercent: sessionPace,
       history: windowHistory('session', sessionResetsAt, FIVE_HOURS_MS),
     }));
@@ -1069,7 +1064,7 @@ async function refresh() {
       label: 'Weekly limit (7 days)',
       percent: data.seven_day?.utilization ?? weeklyLimit?.percent ?? 0,
       statusText: weeklyLimit?.severity,
-      sub: subLine(fmtReset(weeklyResetsAt), fmtPace(weeklyPace)),
+      sub: subLine(fmtReset(weeklyResetsAt)),
       expectedPercent: weeklyPace,
       history: windowHistory('weekly', weeklyResetsAt, SEVEN_DAYS_MS),
     }));
@@ -1087,7 +1082,7 @@ async function refresh() {
         label: `Weekly limit — ${escapeHtml(name)}`,
         percent: limit.percent ?? 0,
         statusText: limit.severity,
-        sub: subLine(fmtReset(limit.resets_at), fmtPace(pace)),
+        sub: subLine(fmtReset(limit.resets_at)),
         expectedPercent: pace,
         // The server records no history for a limit it can't name.
         history: scopeName && windowHistory(scopedMetricId(scopeName), limit.resets_at, SEVEN_DAYS_MS),
@@ -1148,7 +1143,7 @@ async function refresh() {
           percent: eu.utilization ?? 0,
           statusText: data.spend?.severity,
           valueText: euValue,
-          sub: subLine(resetSub, fmtPace(euPace)),
+          sub: subLine(resetSub),
           expectedPercent: euPace,
           history: creditsHistory,
           note: euNote,
@@ -1190,7 +1185,7 @@ async function refresh() {
           label: limit.label || 'Codex rate limit',
           percent: limit.percent,
           statusText: limit.severity,
-          sub: subLine(fmtReset(resetsAt), fmtPace(expected)),
+          sub: subLine(fmtReset(resetsAt)),
           expectedPercent: expected,
           history: windowHistory(codexMetricId(limit), resetsAt, windowMs),
         });
@@ -1246,7 +1241,7 @@ async function refresh() {
             label: escapeHtml(model.label || 'Antigravity model'),
             percent: model.percent,
             statusText: model.severity,
-            sub: subLine(fmtReset(resetsAt), fmtPace(expected)),
+            sub: subLine(fmtReset(resetsAt)),
             expectedPercent: expected,
             history: windowHistory(model.kind, resetsAt, windowMs),
           });
