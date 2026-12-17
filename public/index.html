@@ -34,13 +34,16 @@
 <style>
   :root {
     color-scheme: light;
-    --page:            #f9f9f7;
-    --surface-1:       #fcfcfb;
-    --text-primary:    #0b0b0b;
-    --text-secondary:  #52514e;
-    --text-muted:      #898781;
+    --page:            #f2f2f6;
+    --surface-1:       #ffffff;
+    --text-primary:    #161618;
+    --text-secondary:  #47474c;
+    --text-muted:      #68686f;
     --border:          rgba(11,11,11,0.10);
-    --track:           #e1e0d9;
+    --track:           #e9e9ed;
+    --claude:          #b66b4f;
+    --codex:           #55555a;
+    --antigravity:     #796bae;
     --chart-line:      #2a78d6;
     --good:            #0ca30c;
     --warning:         #fab219;
@@ -49,13 +52,16 @@
   }
   :root[data-theme="dark"] {
     color-scheme: dark;
-    --page:            #0d0d0d;
-    --surface-1:       #1a1a19;
-    --text-primary:    #ffffff;
-    --text-secondary:  #c3c2b7;
-    --text-muted:      #898781;
-    --border:          rgba(255,255,255,0.10);
-    --track:           #2c2c2a;
+    --page:            #0b0b0b;
+    --surface-1:       #1b1b1c;
+    --text-primary:    #f6f6f6;
+    --text-secondary:  #c6c6c8;
+    --text-muted:      #99999e;
+    --border:          rgba(255,255,255,0.12);
+    --track:           #111112;
+    --claude:          #b16d52;
+    --codex:           #c6c6c6;
+    --antigravity:     #796caf;
     --chart-line:      #3987e5;
     --good:            #0ca30c;
     --warning:         #fab219;
@@ -79,21 +85,41 @@
     color: var(--text-primary);
   }
   .page {
-    max-width: 720px;
+    max-width: 860px;
     margin: 0 auto;
     padding: calc(14px + env(safe-area-inset-top)) calc(20px + env(safe-area-inset-right)) calc(64px + env(safe-area-inset-bottom)) calc(20px + env(safe-area-inset-left));
   }
+  header {
+    position: relative;
+    margin-bottom: 14px;
+  }
+  h1 {
+    position: absolute;
+    margin: 0;
+    font-size: 19px;
+    font-weight: 600;
+    line-height: 44px;
+  }
   .settings {
-    margin-top: 20px;
-    border-top: 1px solid var(--border);
     color: var(--text-secondary);
-    font-size: 13px;
+    font-size: 14px;
   }
   .settings > summary {
-    padding: 14px 0;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    margin-left: auto;
+    border-radius: 50%;
+    border: 1px solid var(--border);
+    background: var(--surface-1);
+    background: color-mix(in srgb, var(--text-primary) 10%, var(--surface-1));
+    color: var(--text-primary);
     cursor: pointer;
-    font-weight: 600;
+    list-style: none;
   }
+  .settings > summary::-webkit-details-marker { display: none; }
+  .settings[open] > summary { background: var(--text-primary); color: var(--surface-1); }
   .settings-section {
     padding: 14px 0;
   }
@@ -182,106 +208,108 @@
   }
   .provider-order li span { flex: 1; }
   .provider-order .btn { padding: 3px 9px; }
+  #claude-section { --accent: var(--claude); }
+  #codex-section { --accent: var(--codex); }
+  #antigravity-section { --accent: var(--antigravity); }
   .usage-section {
-    margin-top: 0;
-  }
-  .usage-section:not(.hidden) + .usage-section:not(.hidden) {
-    margin-top: 20px;
+    margin-bottom: 14px;
+    padding: 18px 20px;
+    border-radius: 24px;
+    background: var(--surface-1);
   }
   .provider-logo {
     width: 20px;
     height: 20px;
-    margin-right: 8px;
-    vertical-align: -3px;
   }
   :root[data-theme="dark"] .provider-logo-codex {
     filter: invert(1);
   }
   .section-head {
     display: flex;
-    align-items: baseline;
+    align-items: center;
     justify-content: space-between;
-    gap: 14px;
-    margin-bottom: 12px;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    margin-bottom: 16px;
   }
   h2 {
-    font-size: 20px;
-    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 8px;
     margin: 0;
-    color: var(--text-primary);
+    font-size: 16px;
+    font-weight: 500;
   }
-  .updated {
+  .updated, .resets {
     font-size: 13px;
     color: var(--text-muted);
   }
   .resets {
-    font-size: 13px;
+    margin: -6px 0 16px;
     color: var(--text-secondary);
-    margin: -4px 0 12px;
   }
   .cards {
     display: grid;
-    grid-template-columns: 1fr;
-    gap: 12px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 18px 28px;
   }
-  .card {
-    background: var(--surface-1);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 16px 20px;
+  .card-wide, .card:only-child {
+    grid-column: 1 / -1;
   }
   .card-head {
     display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    margin-bottom: 10px;
-  }
-  .card-compact {
-    padding: 10px 20px;
-  }
-  .card-compact .card-head {
-    margin-bottom: 0;
-  }
-  .card-compact .note {
-    margin-top: 0;
+    align-items: center;
+    gap: 10px;
+    font-size: 15px;
+    line-height: 1.3;
+    font-weight: 500;
   }
   .label {
-    font-size: 14px;
-    color: var(--text-secondary);
+    flex: 1;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
   }
-  .value {
-    font-size: 32px;
-    font-weight: 600;
-    line-height: 1;
-    color: var(--text-primary);
-  }
-  .value-of {
-    font-size: 16px;
-    font-weight: 500;
-    color: var(--text-muted);
-  }
-  .status-pill {
+  .usage-pct {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--text-secondary);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
   }
   .status-dot {
-    width: 8px;
-    height: 8px;
+    width: 7px;
+    height: 7px;
     border-radius: 50%;
-    display: inline-block;
   }
+  .card[data-key] .card-head::after {
+    content: "";
+    width: 6px;
+    height: 6px;
+    margin-right: 4px;
+    flex-shrink: 0;
+    border: solid var(--text-muted);
+    border-width: 1.5px 1.5px 0 0;
+    transform: rotate(45deg);
+  }
+  .card[aria-expanded="true"] .card-head::after {
+    transform: rotate(135deg);
+  }
+  .value {
+    margin-top: 4px;
+    font-size: 14px;
+  }
+  .value-of { color: var(--text-secondary); }
   .meter-bar {
     position: relative;
-    margin-top: 4px;
+    margin-top: 8px;
   }
   .meter-track {
     height: 10px;
     border-radius: 5px;
-    background: var(--track);
+    background-color: var(--track);
+    background-image: repeating-linear-gradient(135deg, transparent 0 3px,
+      color-mix(in srgb, var(--accent) 26%, transparent) 3px 4px);
     overflow: hidden;
   }
   .meter-expected {
@@ -298,6 +326,7 @@
   .meter-fill {
     height: 100%;
     border-radius: 5px;
+    background: var(--accent);
     transition: width 0.4s ease;
   }
   .meter-pace-track {
@@ -320,27 +349,24 @@
   }
   .sub {
     display: flex;
-    flex-wrap: wrap;
-    gap: 2px 12px;
+    align-items: center;
+    gap: 4px;
     margin-top: 8px;
     font-size: 13px;
     color: var(--text-muted);
   }
-  .sub-part {
-    white-space: nowrap;
-  }
   .note {
-    margin-top: 4px;
-    font-size: 11px;
+    margin-top: 5px;
+    font-size: 12px;
     color: var(--text-muted);
-    opacity: 0.55;
   }
   .card[data-key] {
     cursor: pointer;
+    border-radius: 6px;
   }
   .card[data-key]:focus-visible {
     outline: 2px solid var(--text-muted);
-    outline-offset: 2px;
+    outline-offset: 5px;
   }
   .history-body {
     margin-top: 8px;
@@ -443,48 +469,19 @@
   }
   .hidden { display: none; }
 
-  /* Phones: the same information in fewer lines. The big percentage that repeats
-     the status pill is dropped, and spacing shrinks. */
-  @media (max-width: 600px) {
+  @media (max-width: 650px) {
     .page {
-      padding: calc(10px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));
+      padding: calc(10px + env(safe-area-inset-top)) calc(18px + env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) calc(18px + env(safe-area-inset-left));
     }
-    /* iOS blurs the first ~30px of content under the status bar, which left the
-       top heading half unreadable. Touch devices get that much extra room. */
+    /* Leave room for the blur below the iOS status bar. */
     @media (hover: none) and (pointer: coarse) {
       .page { padding-top: calc(36px + env(safe-area-inset-top)); }
     }
-    .usage-section:not(.hidden) + .usage-section:not(.hidden) { margin-top: 14px; }
-    .section-head { margin-bottom: 6px; gap: 8px; }
-    h2 { font-size: 16px; }
-    .updated { font-size: 12px; }
-    .resets { font-size: 12px; margin: -2px 0 6px; }
-    .cards { gap: 6px; }
-    .card {
-      display: grid;
-      grid-template-columns: 1fr auto;
-      align-items: center;
-      column-gap: 8px;
-      padding: 8px 12px;
-      border-radius: 10px;
-    }
-    .card > * { grid-column: 1 / -1; }
-    .card-head { margin-bottom: 6px; align-items: center; gap: 8px; }
-    .label { font-size: 13px; }
-    .status-pill { font-size: 16px; font-weight: 700; color: var(--text-primary); gap: 5px; }
-    .status-dot { width: 9px; height: 9px; }
-    .value-pct { display: none; }
-    .value { font-size: 18px; margin-bottom: 6px; }
-    .value-of { font-size: 13px; }
-    .meter-bar { margin-top: 0; }
-    .meter-track { height: 8px; border-radius: 4px; }
-    .meter-fill { border-radius: 4px; }
-    .sub { margin-top: 6px; font-size: 12px; gap: 0 10px; }
-    .card > .sub { grid-column: 1; }
-    .note { font-size: 11px; order: 2; }
-    .card-compact { padding: 6px 12px; }
-    .card-compact > .note { grid-column: 1; order: 0; }
-    .history-body { order: 1; margin-top: 6px; }
+    .usage-section { padding: 14px; }
+    h2, .card-head { font-size: 14px; }
+    .cards { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+    .updated, .resets, .sub { font-size: 12px; }
+    .meter-track { height: 8px; }
     .chart-plot { height: 80px; }
     .title-settings { margin-top: 14px; padding-top: 10px; }
     .actions-row { margin-top: 14px; }
@@ -494,12 +491,68 @@
 <body>
 <div class="viz-root">
   <div class="page">
+    <header>
+      <h1>Usage</h1>
+      <details class="settings">
+        <summary aria-label="Settings" title="Settings">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
+            <path d="M2 5h16M4 10h12M6 15h8"/>
+          </svg>
+        </summary>
+        <div class="settings-section" role="group" aria-labelledby="theme-label">
+          <span class="title-settings-label" id="theme-label">Appearance</span>
+          <div class="title-settings-options">
+            <label class="title-option"><input type="radio" name="theme" value="auto"> Automatic</label>
+            <label class="title-option"><input type="radio" name="theme" value="light"> Light</label>
+            <label class="title-option"><input type="radio" name="theme" value="dark"> Dark</label>
+          </div>
+        </div>
+        <div class="settings-section" role="group" aria-labelledby="provider-order-label">
+          <span class="title-settings-label" id="provider-order-label">Provider order</span>
+          <ul class="provider-order" id="provider-order"></ul>
+        </div>
+        <div class="settings-section">
+          <span class="title-settings-label">Notifications</span>
+          <button id="notify-btn" class="btn" type="button">Enable notifications</button>
+          <span id="notify-unavailable" class="hidden"></span>
+        </div>
+
+        <div class="title-settings">
+          <span class="title-settings-label">Window title</span>
+          <div class="title-settings-options">
+            <label class="title-option">
+              <input type="radio" name="title-mode" value="percentages" checked>
+              Percentages
+            </label>
+            <label class="title-option">
+              <input type="radio" name="title-mode" value="custom">
+              Custom text:
+            </label>
+            <input id="title-input" class="title-input" type="text" maxlength="120" placeholder="e.g. Personal account" disabled>
+          </div>
+        </div>
+
+        <div class="pace-settings" role="group" aria-labelledby="pace-settings-label">
+          <span class="title-settings-label" id="pace-settings-label">Expected usage display</span>
+          <div class="title-settings-options">
+            <label class="title-option">
+              <input type="radio" name="pace-display" value="bar" checked>
+              Separate bar
+            </label>
+            <label class="title-option">
+              <input type="radio" name="pace-display" value="marker">
+              Marker on usage bar
+            </label>
+          </div>
+        </div>
+      </details>
+    </header>
     <div id="error" class="error hidden"></div>
 
     <section class="usage-section hidden" id="claude-section">
       <div class="section-head">
         <h2><img class="provider-logo" src="/logos/claude.svg" alt="" width="20" height="20">Claude</h2>
-        <span class="updated" id="claude-updated">loading…</span>
+        <span class="updated"></span>
       </div>
       <div class="resets hidden" id="claude-resets"></div>
       <div class="cards" id="claude-cards"></div>
@@ -508,7 +561,7 @@
     <section class="usage-section hidden" id="codex-section">
       <div class="section-head">
         <h2><img class="provider-logo provider-logo-codex" src="/logos/codex.svg" alt="" width="20" height="20">Codex</h2>
-        <span class="updated" id="codex-updated">loading…</span>
+        <span class="updated"></span>
       </div>
       <div class="resets hidden" id="codex-resets"></div>
       <div class="cards" id="codex-cards"></div>
@@ -517,71 +570,14 @@
     <section class="usage-section hidden" id="antigravity-section">
       <div class="section-head">
         <h2><img class="provider-logo" src="/logos/antigravity.svg" alt="" width="20" height="20">Antigravity</h2>
-        <span class="updated" id="antigravity-updated">loading…</span>
+        <span class="updated"></span>
       </div>
       <div class="cards" id="antigravity-cards"></div>
     </section>
-
-    <details class="settings">
-      <summary>Settings</summary>
-      <div class="settings-section" role="group" aria-labelledby="theme-label">
-        <span class="title-settings-label" id="theme-label">Appearance</span>
-        <div class="title-settings-options">
-          <label class="title-option"><input type="radio" name="theme" value="auto"> Automatic</label>
-          <label class="title-option"><input type="radio" name="theme" value="light"> Light</label>
-          <label class="title-option"><input type="radio" name="theme" value="dark"> Dark</label>
-        </div>
-      </div>
-      <div class="settings-section" role="group" aria-labelledby="provider-order-label">
-        <span class="title-settings-label" id="provider-order-label">Provider order</span>
-        <ul class="provider-order" id="provider-order"></ul>
-      </div>
-      <div class="settings-section">
-        <span class="title-settings-label">Notifications</span>
-        <button id="notify-btn" class="btn" type="button">Enable notifications</button>
-        <span id="notify-unavailable" class="hidden"></span>
-      </div>
-
-    <div class="title-settings">
-      <span class="title-settings-label">Window title</span>
-      <div class="title-settings-options">
-        <label class="title-option">
-          <input type="radio" name="title-mode" value="percentages" checked>
-          Percentages
-        </label>
-        <label class="title-option">
-          <input type="radio" name="title-mode" value="custom">
-          Custom text:
-        </label>
-        <input id="title-input" class="title-input" type="text" maxlength="120" placeholder="e.g. Personal account" disabled>
-      </div>
-    </div>
-
-    <div class="pace-settings" role="group" aria-labelledby="pace-settings-label">
-      <span class="title-settings-label" id="pace-settings-label">Expected usage display</span>
-      <div class="title-settings-options">
-        <label class="title-option">
-          <input type="radio" name="pace-display" value="bar" checked>
-          Separate bar
-        </label>
-        <label class="title-option">
-          <input type="radio" name="pace-display" value="marker">
-          Marker on usage bar
-        </label>
-      </div>
-    </div>
-    </details>
   </div>
 </div>
 
 <script>
-const STATUS_COLOR = {
-  good: 'var(--good)',
-  warning: 'var(--warning)',
-  serious: 'var(--serious)',
-  critical: 'var(--critical)',
-};
-
 function severityToStatus(severity, percent) {
   if (severity === 'critical') return 'critical';
   if (severity === 'serious') return 'serious';
@@ -610,12 +606,6 @@ function fmtDuration(ms) {
   return parts.join(' ') || '<1m';
 }
 
-function fmtResetsIn(iso) {
-  if (!iso) return '';
-  const ms = new Date(iso).getTime() - Date.now();
-  return ms <= 0 ? 'resetting now' : `resets in ${fmtDuration(ms)}`;
-}
-
 function fmtResetsAt(iso) {
   const at = new Date(iso);
   const time = at.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false });
@@ -624,9 +614,12 @@ function fmtResetsAt(iso) {
 }
 
 function fmtReset(iso) {
-  if (!iso) return '';
-  const rel = fmtResetsIn(iso);
-  return new Date(iso).getTime() <= Date.now() ? rel : `${rel} (at ${fmtResetsAt(iso)})`;
+  const ms = Date.parse(iso) - Date.now();
+  if (!Number.isFinite(ms)) return '';
+  if (ms <= 0) return 'resetting now';
+  return `<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Resets">
+    <path d="M10 3a5.8 5.8 0 1 0 3.5 5M7.5 0.8 10 3 7.5 5.5"/>
+  </svg>in ${fmtDuration(ms)} (at ${fmtResetsAt(iso)})`;
 }
 
 function fmtFreeResets(resets) {
@@ -652,10 +645,6 @@ async function showFreeResets() {
     line.textContent = all[provider] ? fmtFreeResets(all[provider]) : '';
     line.classList.toggle('hidden', !all[provider]);
   }
-}
-
-function subLine(...parts) {
-  return parts.filter(Boolean).map(p => `<span class="sub-part">${p}</span>`).join('');
 }
 
 function fmtMoney(minorAmount, currency, decimals) {
@@ -751,6 +740,7 @@ function antigravityModelTag(model) {
 function expectedProgress(resetsAtIso, durationMs) {
   if (!resetsAtIso) return null;
   const resetsAt = new Date(resetsAtIso).getTime();
+  if (!Number.isFinite(resetsAt)) return null;
   const startedAt = resetsAt - durationMs;
   const frac = (Date.now() - startedAt) / durationMs;
   return Math.max(0, Math.min(100, frac * 100));
@@ -1001,9 +991,9 @@ function setCards(container, html) {
   openHistory.forEach(loadHistory);
 }
 
-function compactCard({ tag, label, note, history }) {
+function compactCard({ label, note, history }) {
   return `
-    <div class="card card-compact"${cardAttrs(history)}>
+    <div class="card card-wide"${cardAttrs(history)}>
       <div class="card-head">
         <span class="label">${label}</span>
       </div>
@@ -1013,27 +1003,27 @@ function compactCard({ tag, label, note, history }) {
   `;
 }
 
-function meterCard({ label, percent, statusText, sub, expectedPercent, note, valueText, history }) {
-  const status = severityToStatus(statusText, percent);
-  const color = STATUS_COLOR[status];
+function meterCard({ label, percent, resetsAt, sub, expectedPercent, note, valueText, history, wide }, status) {
   const pct = Math.max(0, Math.min(100, percent));
   const hasPace = expectedPercent != null;
   const expPct = hasPace ? Math.max(0, Math.min(100, expectedPercent)) : 0;
-  const noteHtml = note ? `<div class="note">${note}</div>` : '';
+  const detail = sub || fmtReset(resetsAt);
+  const warning = status === 'good' ? ''
+    : `<span class="status-dot" role="img" aria-label="${status}" style="background:var(--${status})"></span>`;
   return `
-    <div class="card"${cardAttrs(history)}>
+    <div class="card${wide ? ' card-wide' : ''}"${cardAttrs(history)}>
       <div class="card-head">
         <span class="label">${label}</span>
-        <span class="status-pill"><span class="status-dot" style="background:${color}"></span>${pct.toFixed(0)}%</span>
+        <span class="usage-pct">${warning}${pct.toFixed(0)}% used</span>
       </div>
-      <div class="value${valueText ? '' : ' value-pct'}">${valueText ?? pct.toFixed(0) + '%'}</div>
+      ${valueText ? `<div class="value">${valueText} used</div>` : ''}
       <div class="meter-bar">
-        <div class="meter-track"><div class="meter-fill" style="width:${pct}%;background:${color}"></div></div>
+        <div class="meter-track"><div class="meter-fill" style="width:${pct}%"></div></div>
         ${hasPace ? `<div class="meter-expected" style="left:${expPct}%"></div>` : ''}
       </div>
       ${hasPace ? `<div class="meter-pace-track"><div class="meter-pace-fill" style="width:${expPct}%"></div></div>` : ''}
-      <div class="sub">${sub}</div>
-      ${noteHtml}
+      ${detail ? `<div class="sub">${detail}</div>` : ''}
+      ${note ? `<div class="note">${note}</div>` : ''}
       ${historyBlock(history)}
     </div>
   `;
@@ -1099,19 +1089,25 @@ function updateTab(meters) {
   setFavicon(cssVar('--' + worst.status) || '#888');
 }
 
+function showProvider(section, response) {
+  const fetchedAt = response.headers.get('X-Data-Fetched-At');
+  const stale = response.headers.get('X-Data-Stale') === 'true';
+  const time = new Date(fetchedAt || Date.now()).toLocaleTimeString('en-US');
+  section.querySelector('.updated').textContent = stale
+    ? `cached ${time} — temporarily unavailable`
+    : `updated ${time}`;
+  section.classList.remove('hidden');
+}
+
 async function refresh() {
   showFreeResets();
   const errorEl = document.getElementById('error');
   const claudeSection = document.getElementById('claude-section');
   const claudeCardsEl = document.getElementById('claude-cards');
-  const claudeUpdatedEl = document.getElementById('claude-updated');
   const codexSection = document.getElementById('codex-section');
   const codexCardsEl = document.getElementById('codex-cards');
-  const codexUpdatedEl = document.getElementById('codex-updated');
   const antigravitySection = document.getElementById('antigravity-section');
   const antigravityCardsEl = document.getElementById('antigravity-cards');
-  const antigravityUpdatedEl = document.getElementById('antigravity-updated');
-  const updatedText = 'updated ' + new Date().toLocaleTimeString('en-US');
 
   const results = await Promise.allSettled([
     isProviderEnabled('claude') ? fetch('/api/usage', { cache: 'no-store' }) : Promise.resolve(null),
@@ -1129,17 +1125,9 @@ async function refresh() {
   let provider = null;
   function render(opts) {
     const p = opts.percent ?? 0;
-    meters.push({ provider, tag: opts.tag, percent: p, status: severityToStatus(opts.statusText, p), dot: opts.dot !== false });
-    return meterCard(opts);
-  }
-  function renderCompact(opts) {
-    meters.push({ provider, tag: opts.tag, percent: 0, status: 'good', dot: false });
-    return compactCard(opts);
-  }
-  // For states with no meaningful percent (e.g. an unlimited cap) — shown as a
-  // card, but left out of the tab title/favicon since there's nothing to report.
-  function renderNote(opts) {
-    return compactCard(opts);
+    const status = severityToStatus(opts.statusText, p);
+    meters.push({ provider, tag: opts.tag, percent: p, status, dot: opts.dot !== false });
+    return meterCard(opts, status);
   }
 
   provider = 'claude';
@@ -1159,10 +1147,10 @@ async function refresh() {
     const sessionPace = expectedProgress(sessionResetsAt, FIVE_HOURS_MS);
     cards.push(render({
       tag: '5h',
-      label: '5-hour window (session)',
+      label: 'Session',
       percent: data.five_hour?.utilization ?? sessionLimit?.percent ?? 0,
       statusText: sessionLimit?.severity,
-      sub: subLine(fmtReset(sessionResetsAt)),
+      resetsAt: sessionResetsAt,
       expectedPercent: sessionPace,
       history: windowHistory('session', sessionResetsAt, FIVE_HOURS_MS),
     }));
@@ -1171,10 +1159,10 @@ async function refresh() {
     const weeklyPace = expectedProgress(weeklyResetsAt, SEVEN_DAYS_MS);
     cards.push(render({
       tag: '7d',
-      label: 'Weekly limit (7 days)',
+      label: 'Weekly',
       percent: data.seven_day?.utilization ?? weeklyLimit?.percent ?? 0,
       statusText: weeklyLimit?.severity,
-      sub: subLine(fmtReset(weeklyResetsAt)),
+      resetsAt: weeklyResetsAt,
       expectedPercent: weeklyPace,
       history: windowHistory('weekly', weeklyResetsAt, SEVEN_DAYS_MS),
     }));
@@ -1189,10 +1177,10 @@ async function refresh() {
       const pace = expectedProgress(limit.resets_at, SEVEN_DAYS_MS);
       cards.push(render({
         tag: name,
-        label: `Weekly limit — ${escapeHtml(name)}`,
+        label: `${escapeHtml(name)} · Weekly`,
         percent: limit.percent ?? 0,
         statusText: limit.severity,
-        sub: subLine(fmtReset(limit.resets_at)),
+        resetsAt: limit.resets_at,
         expectedPercent: pace,
         // The server records no history for a limit it can't name.
         history: scopeName && windowHistory(scopedMetricId(scopeName), limit.resets_at, SEVEN_DAYS_MS),
@@ -1220,32 +1208,20 @@ async function refresh() {
         },
       };
       if (eu.monthly_limit == null) {
-        cards.push(renderNote({
-          tag: '€',
+        cards.push(compactCard({
           label: 'Extra usage credits',
           note: `Unlimited — spent ${fmtMoney(eu.used_credits, eu.currency, eu.decimal_places)} this month.`,
           history: creditsHistory,
         }));
       } else if (Number(eu.monthly_limit) === 0) {
-        cards.push(renderCompact({
-          tag: '€',
+        meters.push({ provider, tag: '€', percent: 0, status: 'good', dot: false });
+        cards.push(compactCard({
           label: 'No extra usage credits',
           note: `Monthly limit set to ${fmtMoney(0, eu.currency, 0)}.`,
         }));
       } else {
         const euValue = `${fmtMoney(eu.used_credits, eu.currency, eu.decimal_places)} <span class="value-of">of ${fmtMoney(eu.monthly_limit, eu.currency, eu.decimal_places)}</span>`;
-        let resetSub = '';
-        let euPace = null;
-        let euNote = '';
-        if (eu.resets_at) {
-          resetSub = fmtReset(eu.resets_at);
-          euPace = expectedProgress(eu.resets_at, nextMonthBoundsUTC().end - nextMonthBoundsUTC().start);
-        } else {
-          const { start, end } = nextMonthBoundsUTC();
-          resetSub = fmtReset(new Date(end).toISOString());
-          euPace = Math.max(0, Math.min(100, ((Date.now() - start) / (end - start)) * 100));
-          euNote = 'Not explicitly reported, assuming calendar-month reset.';
-        }
+        const resetsAt = eu.resets_at || new Date(month.end).toISOString();
         cards.push(render({
           tag: '€',
           dot: false,
@@ -1253,21 +1229,17 @@ async function refresh() {
           percent: eu.utilization ?? 0,
           statusText: data.spend?.severity,
           valueText: euValue,
-          sub: subLine(resetSub),
-          expectedPercent: euPace,
+          resetsAt,
+          wide: true,
+          expectedPercent: expectedProgress(resetsAt, month.end - month.start),
           history: creditsHistory,
-          note: euNote,
+          note: eu.resets_at ? '' : 'Assuming a calendar-month reset.',
         }));
       }
     }
 
     setCards(claudeCardsEl, cards.join(''));
-    const fetchedAt = res.headers.get('X-Data-Fetched-At');
-    const stale = res.headers.get('X-Data-Stale') === 'true';
-    claudeUpdatedEl.textContent = stale && fetchedAt
-      ? `cached ${new Date(fetchedAt).toLocaleTimeString('en-US')} — temporarily unavailable`
-      : updatedText;
-    claudeSection.classList.remove('hidden');
+    showProvider(claudeSection, res);
     visibleSections += 1;
   } catch (err) {
     claudeSection.classList.add('hidden');
@@ -1293,10 +1265,11 @@ async function refresh() {
         const expected = windowMs ? expectedProgress(resetsAt, windowMs) : null;
         return render({
           tag: fmtWindowDuration(limit.window_minutes) || 'codex',
-          label: limit.label || 'Codex rate limit',
+          label: windowMs === FIVE_HOURS_MS ? 'Session'
+            : windowMs === SEVEN_DAYS_MS ? 'Weekly' : escapeHtml(limit.label || 'Codex rate limit'),
           percent: limit.percent,
           statusText: limit.severity,
-          sub: subLine(fmtReset(resetsAt)),
+          resetsAt,
           expectedPercent: expected,
           history: windowHistory(codexMetricId(limit), resetsAt, windowMs),
         });
@@ -1312,7 +1285,8 @@ async function refresh() {
         label: 'Individual usage limit',
         percent: individualLimit.percent,
         valueText,
-        sub: subLine(fmtReset(individualLimit.resets_at)),
+        wide: true,
+        resetsAt: individualLimit.resets_at,
         // Its window length isn't reported, so there is no even-pace line.
         history: {
           ...windowHistory('codex_individual', individualLimit.resets_at),
@@ -1324,8 +1298,7 @@ async function refresh() {
 
     if (!cards.length) throw new Error('Codex returned no usable rate-limit windows');
     setCards(codexCardsEl, cards.join(''));
-    codexUpdatedEl.textContent = updatedText;
-    codexSection.classList.remove('hidden');
+    showProvider(codexSection, res);
     visibleSections += 1;
   } catch (err) {
     codexSection.classList.add('hidden');
@@ -1348,12 +1321,14 @@ async function refresh() {
           const resetsAt = model.resets_at;
           const windowMs = (model.window_minutes || 0) * 60 * 1000;
           const expected = windowMs ? expectedProgress(resetsAt, windowMs) : null;
+          const duration = windowMs === FIVE_HOURS_MS ? '5-hour' : windowMs === SEVEN_DAYS_MS ? 'Weekly' : null;
+          const label = model.pool && duration ? `${model.pool} · ${duration}` : model.label || 'Antigravity model';
           return render({
             tag: antigravityModelTag(model),
-            label: escapeHtml(model.label || 'Antigravity model'),
+            label: escapeHtml(label.replace(/\s+models\b/gi, '')),
             percent: model.percent,
             statusText: model.severity,
-            sub: subLine(fmtReset(resetsAt)),
+            resetsAt,
             expectedPercent: expected,
             history: windowHistory(model.kind, resetsAt, windowMs),
           });
@@ -1371,7 +1346,8 @@ async function refresh() {
         label: 'Prompt credits',
         percent: promptCredits.percent,
         valueText,
-        sub: subLine(`${fmtCount(promptCredits.available)} remaining`),
+        wide: true,
+        sub: `${fmtCount(promptCredits.available)} remaining`,
         history: {
           ...windowHistory('antigravity_prompt_credits', null),
           end: Date.now(),
@@ -1382,8 +1358,7 @@ async function refresh() {
 
     if (!cards.length) throw new Error('Antigravity returned no usable quota data');
     setCards(antigravityCardsEl, cards.join(''));
-    antigravityUpdatedEl.textContent = updatedText;
-    antigravitySection.classList.remove('hidden');
+    showProvider(antigravitySection, res);
     visibleSections += 1;
   } catch (err) {
     antigravitySection.classList.add('hidden');
