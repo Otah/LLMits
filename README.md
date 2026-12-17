@@ -17,7 +17,7 @@ sample data across different settings:
 
 | Light · Separate pace bar · Expanded history | Dark · Marker on usage bar · Custom title | Compact mobile (390 px) · Marker |
 | :---: | :---: | :---: |
-| <img src="docs/dashboard-light.png" alt="Desktop light theme with separate expected-usage bar, percentages window title, free limit resets, and expanded usage history chart" width="270"> | <img src="docs/dashboard-dark-marker.png" alt="Desktop dark theme with vertical expected-usage marker on usage bar, custom window title, and free limit resets" width="270"> | <img src="docs/dashboard-mobile.png" alt="Compact mobile layout showing all providers, free limit resets, and vertical expected-usage marker" width="195"> |
+| <img src="docs/dashboard-light.png" alt="Desktop light theme with provider logos, separate expected-usage bar, free limit resets, expanded usage history chart, and open Settings" width="270"> | <img src="docs/dashboard-dark-marker.png" alt="Desktop dark theme with provider logos, vertical expected-usage marker on usage bar, custom window title, and open Settings" width="270"> | <img src="docs/dashboard-mobile.png" alt="Compact mobile layout showing all providers, free limit resets, and vertical expected-usage marker" width="195"> |
 
 ## Features
 
@@ -46,6 +46,9 @@ sample data across different settings:
 - **Provider filter** — open the dashboard with `?filter=claude`,
   `?filter=codex`, or `?filter=antigravity` (or `google`) to show only one
   provider.
+- **Provider order** — move providers up or down in Settings (default:
+  Claude, Codex, Antigravity). The order applies to the sections and the tab
+  title and is remembered in `localStorage`.
 - **Mobile-friendly & installable PWA** — compact layout on phones (≤ 600 px),
   icon set, web manifest, and a service worker with an offline shell fallback.
 - **Push notifications** — optional browser notifications when a limit crosses
