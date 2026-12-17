@@ -27,11 +27,13 @@ sample data across different settings:
   (currently its 5-hour and 7-day windows).
 - **Antigravity limits** — quota windows and prompt credits reported by the
   local Antigravity CLI (`agy usage`) or a running Antigravity language server.
-- **Expected usage display** — shows where usage would be at an even pace
-  across each window. A footer switch chooses between a **Separate bar** below
-  the meter (default) and a **Marker on usage bar** (vertical tick); the choice
-  is remembered in `localStorage`.
-- **Usage history** — click (or focus and press `Enter`/`Space` on) a card to
+- **Provider cards** — each bar shows the percentage used. The reset icon
+  shows the time left in the window and the local reset time.
+- **Expected usage display** — shows where usage would be at an even pace.
+  Open **Settings** at the top right to choose between a **Separate bar**
+  below the meter (default) and a **Marker on usage bar** (vertical tick).
+  The choice is remembered in `localStorage`.
+- **Usage history** — click a limit row or focus it and press `Enter`/`Space` to
   open or close a chart of its current window, with an even-pace line where the
   window and limit are known; hover or tap the chart to inspect individual
   readings. Extra usage credits are charted as money (see
@@ -40,7 +42,7 @@ sample data across different settings:
   free resets and the soonest expiry; the dashboard never redeems them. Claude
   resets are opt-in (see [Free limit resets](#free-limit-resets)).
 - **Window title & dynamic tab** — by default the browser tab shows live usage
-  percentages and a severity-colored favicon. A footer switch lets you set a
+  percentages and a severity-colored favicon. In **Settings** you can set a
   custom tab title instead (remembered in `localStorage`; hidden in installed
   iOS PWAs).
 - **Provider filter** — open the dashboard with `?filter=claude`,
@@ -49,7 +51,7 @@ sample data across different settings:
 - **Provider order** — move providers up or down in Settings (default:
   Claude, Codex, Antigravity). The order applies to the sections and the tab
   title and is remembered in `localStorage`.
-- **Mobile-friendly & installable PWA** — compact layout on phones (≤ 600 px),
+- **Mobile-friendly & installable PWA** — stacked rows on phones (≤ 650 px),
   icon set, web manifest, and a service worker with an offline shell fallback.
 - **Push notifications** — optional browser notifications when a limit crosses
   70% / 90% / 100%, again when the window resets, and before a free reset
@@ -138,7 +140,7 @@ yourself if you run this somewhere less trusted.
 
 ## Push notifications
 
-Click **Enable notifications** in the footer to subscribe. The server then
+Click **Enable notifications** in **Settings** to subscribe. The server then
 notifies every subscriber when a metric crosses a threshold:
 
 | Threshold | Severity |
