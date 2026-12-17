@@ -608,6 +608,16 @@ function severityToStatus(severity, percent) {
   return 'good';
 }
 
+function meterStatus(percent, expectedPercent, severity) {
+  if (expectedPercent != null) {
+    const ahead = Math.max(0, Math.min(100, percent)) - Math.max(0, Math.min(100, expectedPercent));
+    if (ahead >= 25) return 'critical';
+    if (ahead >= 10) return 'warning';
+    return 'good';
+  }
+  return severityToStatus(severity, percent);
+}
+
 function fmtDuration(ms) {
   const totalMin = Math.round(ms / 60000);
   const days = Math.floor(totalMin / 1440);
@@ -1041,13 +1051,9 @@ function meterCard({ label, percent, resetsAt, sub, expectedPercent, note, value
   const hasPace = expectedPercent != null;
   const expPct = hasPace ? Math.max(0, Math.min(100, expectedPercent)) : 0;
   const detail = sub || fmtReset(resetsAt) || 'Reset time unavailable';
-  const ahead = hasPace ? pct - expPct : 0;
-  let level = status;
-  if (ahead >= 25) level = 'critical';
-  else if (ahead >= 10 && status === 'good') level = 'warning';
   const percentage = `${pct.toFixed(0)}%`;
-  const badge = level === 'good' ? `<span class="usage-pct">${percentage}</span>`
-    : `<span class="usage-pct ${level}" role="img" aria-label="${percentage}, ${level}">${percentage}</span>`;
+  const badge = status === 'good' ? `<span class="usage-pct">${percentage}</span>`
+    : `<span class="usage-pct ${status}" role="img" aria-label="${percentage}, ${status}">${percentage}</span>`;
   return `
     <div class="card${wide ? ' card-wide' : ''}"${cardAttrs(history)}>
       <div class="card-head">
@@ -1123,7 +1129,10 @@ function updateTab(meters) {
   // Favicon reflects only the resettable limits — the ones worth acting on.
   const dotted = meters.filter(m => m.dot);
   if (!dotted.length) return;
-  const worst = dotted.reduce((a, b) => (b.percent > a.percent ? b : a));
+  const rank = { good: 0, warning: 1, serious: 2, critical: 3 };
+  const worst = dotted.reduce((a, b) =>
+    rank[b.status] > rank[a.status] || (rank[b.status] === rank[a.status] && b.percent > a.percent) ? b : a
+  );
   setFavicon(cssVar('--' + worst.status) || '#888');
 }
 
@@ -1163,7 +1172,7 @@ async function refresh() {
   let provider = null;
   function render(opts) {
     const p = opts.percent ?? 0;
-    const status = severityToStatus(opts.statusText, p);
+    const status = meterStatus(p, opts.expectedPercent, opts.statusText);
     meters.push({ provider, tag: opts.tag, percent: p, status, dot: opts.dot !== false });
     return meterCard(opts, status);
   }

@@ -30,7 +30,8 @@ sample data across different settings:
 - **Provider cards** — each bar shows the percentage used. The reset icon
   shows the time left in the window and the local reset time.
   The percentage turns amber at 10 percentage points ahead of even pace
-  and red at 25. A stronger usage warning takes priority.
+  and red at 25 (when no reset time is available, high absolute usage
+  still triggers a warning).
 - **Expected usage display** — shows where usage would be at an even pace.
   Open **Settings** below the provider cards to choose between a **Separate bar**
   below the meter (default) and a **Marker on usage bar** (vertical tick).
