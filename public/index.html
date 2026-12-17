@@ -41,6 +41,8 @@
     --text-muted:      #68686f;
     --border:          rgba(11,11,11,0.10);
     --track:           #e9e9ed;
+    --history-link:    #235fa5;
+    --row-hover:       #f4f4f7;
     --claude:          #b66b4f;
     --codex:           #55555a;
     --antigravity:     #796bae;
@@ -59,6 +61,8 @@
     --text-muted:      #99999e;
     --border:          rgba(255,255,255,0.12);
     --track:           #111112;
+    --history-link:    #93bffa;
+    --row-hover:       #262628;
     --claude:          #b16d52;
     --codex:           #c6c6c6;
     --antigravity:     #796caf;
@@ -282,19 +286,6 @@
     height: 7px;
     border-radius: 50%;
   }
-  .card[data-key] .card-head::after {
-    content: "";
-    width: 6px;
-    height: 6px;
-    margin-right: 4px;
-    flex-shrink: 0;
-    border: solid var(--text-muted);
-    border-width: 1.5px 1.5px 0 0;
-    transform: rotate(45deg);
-  }
-  .card[aria-expanded="true"] .card-head::after {
-    transform: rotate(135deg);
-  }
   .value {
     margin-top: 4px;
     font-size: 14px;
@@ -311,6 +302,10 @@
     background-image: repeating-linear-gradient(135deg, transparent 0 3px,
       color-mix(in srgb, var(--accent) 26%, transparent) 3px 4px);
     overflow: hidden;
+  }
+  :root[data-theme="dark"] .meter-track {
+    background-image: repeating-linear-gradient(135deg, transparent 0 4px,
+      color-mix(in srgb, var(--accent) 58%, #505054) 4px 6px);
   }
   .meter-expected {
     position: absolute;
@@ -350,10 +345,27 @@
   .sub {
     display: flex;
     align-items: center;
-    gap: 4px;
+    flex-wrap: wrap;
+    gap: 4px 8px;
     margin-top: 8px;
     font-size: 13px;
     color: var(--text-muted);
+  }
+  .sub-detail, .history-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .history-toggle {
+    margin-left: auto;
+    color: var(--history-link);
+    font-weight: 500;
+    white-space: nowrap;
+    text-underline-offset: 3px;
+  }
+  .card[aria-expanded="false"] .history-hide,
+  .card[aria-expanded="true"] .history-show {
+    display: none;
   }
   .note {
     margin-top: 5px;
@@ -363,6 +375,13 @@
   .card[data-key] {
     cursor: pointer;
     border-radius: 6px;
+  }
+  @media (hover: hover) {
+    .card[data-key]:hover {
+      background: var(--row-hover);
+      box-shadow: 0 0 0 6px var(--row-hover);
+    }
+    .card[data-key]:hover .history-toggle { text-decoration: underline; }
   }
   .card[data-key]:focus-visible {
     outline: 2px solid var(--text-muted);
@@ -991,13 +1010,30 @@ function setCards(container, html) {
   openHistory.forEach(loadHistory);
 }
 
+function cardDetails(detail, history) {
+  if (!detail && !history) return '';
+  return `
+    <div class="sub">
+      ${detail ? `<span class="sub-detail">${detail}</span>` : ''}
+      ${history ? `
+        <span class="history-toggle">
+          <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M2 2v12h12M5 10l3-4 3 2 3-5"/>
+          </svg>
+          <span class="history-show">History</span>
+          <span class="history-hide">Hide history</span>
+        </span>` : ''}
+    </div>
+  `;
+}
+
 function compactCard({ label, note, history }) {
   return `
     <div class="card card-wide"${cardAttrs(history)}>
       <div class="card-head">
         <span class="label">${label}</span>
       </div>
-      <div class="note">${note}</div>
+      ${cardDetails(note, history)}
       ${historyBlock(history)}
     </div>
   `;
@@ -1022,7 +1058,7 @@ function meterCard({ label, percent, resetsAt, sub, expectedPercent, note, value
         ${hasPace ? `<div class="meter-expected" style="left:${expPct}%"></div>` : ''}
       </div>
       ${hasPace ? `<div class="meter-pace-track"><div class="meter-pace-fill" style="width:${expPct}%"></div></div>` : ''}
-      ${detail ? `<div class="sub">${detail}</div>` : ''}
+      ${cardDetails(detail, history)}
       ${note ? `<div class="note">${note}</div>` : ''}
       ${historyBlock(history)}
     </div>
