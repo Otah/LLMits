@@ -27,8 +27,9 @@ sample data across different settings:
   (currently its 5-hour and 7-day windows).
 - **Antigravity limits** — quota windows and prompt credits reported by the
   local Antigravity CLI (`agy usage`) or a running Antigravity language server.
-- **Provider cards** — each bar shows the percentage used. The reset icon
-  shows the time left in the window and the local reset time.
+- **Provider cards** — each row shows the window (`5h`, `7d`), inline reset
+  countdown with local reset time, percentage used, and meter bar. Antigravity
+  groups windows under each model pool.
   The percentage turns amber at 10 percentage points ahead of even pace
   and red at 25 (when no reset time is available, high absolute usage
   still triggers a warning).
