@@ -27,10 +27,10 @@ sample data across different settings:
   (currently its 5-hour and 7-day windows).
 - **Antigravity limits** — quota windows and prompt credits reported by the
   local Antigravity CLI (`agy usage`) or a running Antigravity language server.
-- **Weekly pace priority** — when two or more weekly windows report reset times,
-  a compact **Weekly pace** card at the top ranks all weekly pools from most spare
-  quota to most ahead of pace (`actual − expected`), pushing pools whose `5h` or
-  `7d` limit is already at 100% to the bottom.
+- **Use-first priority** — when two or more weekly windows report reset times,
+  a compact **Use first** card at the top ranks all weekly pools from most spare
+  quota to most ahead of pace (`actual − expected`) alongside each pool's current
+  `5h` usage pill, demoting pools whose `5h` is ≥ 85% or whose `5h`/`7d` is at 100%.
 - **Provider cards** — each row shows the window (`5h`, `7d`), inline reset
   countdown with local reset time, percentage used, and meter bar. Antigravity
   groups windows under each model pool.
