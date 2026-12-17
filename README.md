@@ -33,10 +33,10 @@ sample data across different settings:
   Open **Settings** at the top right to choose between a **Separate bar**
   below the meter (default) and a **Marker on usage bar** (vertical tick).
   The choice is remembered in `localStorage`.
-- **Usage history** — click a limit row or focus it and press `Enter`/`Space` to
-  open or close a chart of its current window, with an even-pace line where the
-  window and limit are known; hover or tap the chart to inspect individual
-  readings. Extra usage credits are charted as money (see
+- **Usage history** — click anywhere on a row marked **History** or focus it
+  and press `Enter` or `Space` to open or close the chart. The chart includes
+  an even-pace line when the window and limit are known. Hover or tap the chart
+  to inspect individual readings. Extra usage credits are charted as money (see
   [Usage history](#usage-history)).
 - **Free limit resets** — a line under each provider with the number of unused
   free resets and the soonest expiry; the dashboard never redeems them. Claude
