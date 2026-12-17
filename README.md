@@ -29,6 +29,8 @@ sample data across different settings:
   local Antigravity CLI (`agy usage`) or a running Antigravity language server.
 - **Provider cards** — each bar shows the percentage used. The reset icon
   shows the time left in the window and the local reset time.
+  The percentage turns amber at 10 percentage points ahead of even pace
+  and red at 25. A stronger usage warning takes priority.
 - **Expected usage display** — shows where usage would be at an even pace.
   Open **Settings** below the provider cards to choose between a **Separate bar**
   below the meter (default) and a **Marker on usage bar** (vertical tick).

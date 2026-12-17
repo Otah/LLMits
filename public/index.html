@@ -264,16 +264,21 @@
     overflow-wrap: anywhere;
   }
   .usage-pct {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
   }
-  .status-dot {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
+  .usage-pct.warning, .usage-pct.serious, .usage-pct.critical {
+    padding: 2px 8px;
+    margin-block: -2px;
+    border-radius: 7px;
+    font-weight: 700;
+    color: #211504;
+    background: #ffbf47;
+  }
+  .usage-pct.serious { background: #ff914c; }
+  .usage-pct.critical {
+    background: #c82b39;
+    color: #fff;
   }
   .value {
     margin-top: 4px;
@@ -1036,13 +1041,18 @@ function meterCard({ label, percent, resetsAt, sub, expectedPercent, note, value
   const hasPace = expectedPercent != null;
   const expPct = hasPace ? Math.max(0, Math.min(100, expectedPercent)) : 0;
   const detail = sub || fmtReset(resetsAt) || 'Reset time unavailable';
-  const warning = status === 'good' ? ''
-    : `<span class="status-dot" role="img" aria-label="${status}" style="background:var(--${status})"></span>`;
+  const ahead = hasPace ? pct - expPct : 0;
+  let level = status;
+  if (ahead >= 25) level = 'critical';
+  else if (ahead >= 10 && status === 'good') level = 'warning';
+  const percentage = `${pct.toFixed(0)}%`;
+  const badge = level === 'good' ? `<span class="usage-pct">${percentage}</span>`
+    : `<span class="usage-pct ${level}" role="img" aria-label="${percentage}, ${level}">${percentage}</span>`;
   return `
     <div class="card${wide ? ' card-wide' : ''}"${cardAttrs(history)}>
       <div class="card-head">
         <span class="label">${label}</span>
-        <span class="usage-pct">${warning}${pct.toFixed(0)}%</span>
+        ${badge}
       </div>
       ${valueText ? `<div class="value">${valueText} used</div>` : ''}
       <div class="meter-bar">
