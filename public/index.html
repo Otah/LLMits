@@ -194,6 +194,9 @@
     margin-right: 8px;
     vertical-align: -3px;
   }
+  :root[data-theme="dark"] .provider-logo-codex {
+    filter: invert(1);
+  }
   .section-head {
     display: flex;
     align-items: baseline;
@@ -504,7 +507,7 @@
 
     <section class="usage-section hidden" id="codex-section">
       <div class="section-head">
-        <h2><img class="provider-logo" src="/logos/codex.svg" alt="" width="20" height="20">Codex</h2>
+        <h2><img class="provider-logo provider-logo-codex" src="/logos/codex.svg" alt="" width="20" height="20">Codex</h2>
         <span class="updated" id="codex-updated">loading…</span>
       </div>
       <div class="resets hidden" id="codex-resets"></div>
