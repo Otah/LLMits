@@ -206,7 +206,10 @@ The providers only report current usage, so the server records it: every
 successful refresh appends a line to `usage-history.jsonl` next to `server.js`
 (git-ignored). Readings older than 32 days are dropped. Charts start empty, and
 time when the server couldn't fetch usage shows as a gap (short pauses can be
-too narrow to see on weekly and monthly charts). The Codex individual limit has
+too narrow to see on weekly and monthly charts). When a provider omits the
+reset time, the chart shows the most recent window of the same length
+(for example, the last five hours), without an even-pace line.
+The Codex individual limit has
 no reported window length, so its chart has no even-pace line and starts at the
 last drop in usage. If the history file can't be read at startup, it is left
 alone and history is kept in memory only; failed writes are logged.

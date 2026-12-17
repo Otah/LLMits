@@ -778,9 +778,11 @@ const chartHover = new Map();
 const chartPick = new Map(); // time of the reading being inspected
 
 function windowHistory(key, resetsAtIso, durationMs) {
-  const end = resetsAtIso ? new Date(resetsAtIso).getTime() : null;
-  const start = end && durationMs ? end - durationMs : null;
-  return { key, start, end, pace: start != null, resets: true };
+  const reset = Date.parse(resetsAtIso);
+  const resets = Number.isFinite(reset);
+  const end = resets ? reset : Date.now();
+  const start = durationMs ? end - durationMs : null;
+  return { key, start, end, pace: resets && start != null, resets };
 }
 
 // Same ids the server records history under.
@@ -867,6 +869,8 @@ function chartHtml(key) {
   const endLabel = spec.resets
     ? `${spec.assumed ? 'assumed reset' : 'reset'} ${fmtChartTime(end, span, span <= 8 * 24 * 60 * 60 * 1000)}`
     : 'now';
+  const usageLabel = spec.start == null ? 'used since the last drop'
+    : spec.resets ? 'used' : `used · last ${fmtWindowDuration((spec.end - spec.start) / 60000)}`;
   const values = points.map(p => p[column]);
   const description = `Usage history, lowest ${fmtValue(Math.min(...values))}, highest ${fmtValue(max)} since ${fmtChartTime(points[0][0], span)}. ${summary}.`;
 
@@ -884,7 +888,7 @@ function chartHtml(key) {
       </svg>
       <div class="chart-x"><span>${fmtChartTime(start, span, span <= 8 * 24 * 60 * 60 * 1000)}</span><span>${endLabel}</span></div>
     </div>
-    <div class="chart-legend"><span>${spec.start == null ? 'used since the last drop' : 'used'}</span>${spec.pace ? '<span class="legend-pace">even pace</span>' : ''}</div>
+    <div class="chart-legend"><span>${usageLabel}</span>${spec.pace ? '<span class="legend-pace">even pace</span>' : ''}</div>
   `;
 }
 
@@ -1024,14 +1028,14 @@ function meterCard({ label, percent, resetsAt, sub, expectedPercent, note, value
   const pct = Math.max(0, Math.min(100, percent));
   const hasPace = expectedPercent != null;
   const expPct = hasPace ? Math.max(0, Math.min(100, expectedPercent)) : 0;
-  const detail = sub || fmtReset(resetsAt);
+  const detail = sub || fmtReset(resetsAt) || 'Reset time unavailable';
   const warning = status === 'good' ? ''
     : `<span class="status-dot" role="img" aria-label="${status}" style="background:var(--${status})"></span>`;
   return `
     <div class="card${wide ? ' card-wide' : ''}"${cardAttrs(history)}>
       <div class="card-head">
         <span class="label">${label}</span>
-        <span class="usage-pct">${warning}${pct.toFixed(0)}% used</span>
+        <span class="usage-pct">${warning}${pct.toFixed(0)}%</span>
       </div>
       ${valueText ? `<div class="value">${valueText} used</div>` : ''}
       <div class="meter-bar">
@@ -1305,11 +1309,7 @@ async function refresh() {
         wide: true,
         resetsAt: individualLimit.resets_at,
         // Its window length isn't reported, so there is no even-pace line.
-        history: {
-          ...windowHistory('codex_individual', individualLimit.resets_at),
-          end: individualLimit.resets_at ? new Date(individualLimit.resets_at).getTime() : Date.now(),
-          resets: Boolean(individualLimit.resets_at),
-        },
+        history: windowHistory('codex_individual', individualLimit.resets_at),
       }));
     }
 
@@ -1365,11 +1365,7 @@ async function refresh() {
         valueText,
         wide: true,
         sub: `${fmtCount(promptCredits.available)} remaining`,
-        history: {
-          ...windowHistory('antigravity_prompt_credits', null),
-          end: Date.now(),
-          resets: false,
-        },
+        history: windowHistory('antigravity_prompt_credits', null),
       }));
     }
 
