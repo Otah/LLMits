@@ -46,6 +46,9 @@ sample data across different settings:
 - **Provider filter** — open the dashboard with `?filter=claude`,
   `?filter=codex`, or `?filter=antigravity` (or `google`) to show only one
   provider.
+- **Provider order** — move providers up or down in Settings (default:
+  Claude, Codex, Antigravity). The order applies to the sections and the tab
+  title and is remembered in `localStorage`.
 - **Mobile-friendly & installable PWA** — compact layout on phones (≤ 600 px),
   icon set, web manifest, and a service worker with an offline shell fallback.
 - **Push notifications** — optional browser notifications when a limit crosses
