@@ -235,7 +235,7 @@
   }
   .pace-cols, .pace-row {
     display: grid;
-    grid-template-columns: 22px minmax(88px, 120px) 1fr 44px 44px;
+    grid-template-columns: 22px 58px 1fr 44px 44px;
     align-items: center;
     gap: 6px 8px;
   }
@@ -267,20 +267,34 @@
   .pace-name {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    font-weight: 500;
+    gap: 4px;
     min-width: 0;
   }
-  .pace-name-text {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .pace-dot {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
+  .pace-logo {
+    width: 16px;
+    height: 16px;
     flex: none;
+  }
+  .pool-logo {
+    width: 14px;
+    height: 14px;
+    flex: none;
+    filter: grayscale(1) opacity(0.5);
+  }
+  .pace-name .pool-logo {
+    width: 12px;
+    height: 12px;
+  }
+  :root[data-theme="dark"] .pool-logo-mono {
+    filter: invert(1) opacity(0.5);
+  }
+  :root[data-theme="dark"] .pool-logo-color {
+    filter: grayscale(1) brightness(1.15) opacity(0.55);
+  }
+  .pool-icons {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
   }
   .pace-track {
     position: relative;
@@ -671,7 +685,7 @@
     }
     .usage-section { padding: 12px 14px; margin-bottom: 10px; }
     .pace-summary { padding: 10px 14px; }
-    .pace-cols, .pace-row { grid-template-columns: 20px minmax(76px, 98px) 1fr 38px 38px; gap: 5px; }
+    .pace-cols, .pace-row { grid-template-columns: 20px 54px 1fr 38px 38px; gap: 5px; }
     .pace-row { padding: 4px 0; font-size: 12.5px; }
     .pace-delta { font-size: 11.5px; }
     .pace-5h { font-size: 10.5px; padding: 1px 4px; }
@@ -1350,6 +1364,33 @@ function updateTab(meters) {
   setFavicon(cssVar('--' + worst.status) || '#888');
 }
 
+function poolLogosHtml(pool) {
+  if (/gemini/i.test(pool)) {
+    return `<span class="pool-icons" role="img" aria-label="${escapeHtml(pool)}" title="${escapeHtml(pool)}"><img class="pool-logo pool-logo-mono" src="/logos/gemini.svg" alt="" width="14" height="14"></span>`;
+  }
+  if (/claude/i.test(pool) && /gpt|openai|codex/i.test(pool)) {
+    return `<span class="pool-icons" role="img" aria-label="${escapeHtml(pool)}" title="${escapeHtml(pool)}"><img class="pool-logo pool-logo-color" src="/logos/claude.svg" alt="" width="14" height="14"><img class="pool-logo pool-logo-mono" src="/logos/codex.svg" alt="" width="14" height="14"></span>`;
+  }
+  return escapeHtml(pool);
+}
+
+function paceLogosHtml(entry) {
+  if (entry.provider === 'claude') {
+    return `<img class="pace-logo" src="/logos/claude.svg" alt="Claude" width="16" height="16">`;
+  }
+  if (entry.provider === 'codex') {
+    return `<img class="pace-logo provider-logo-codex" src="/logos/codex.svg" alt="Codex" width="16" height="16">`;
+  }
+  const ag = `<img class="pace-logo" src="/logos/antigravity.svg" alt="" width="16" height="16">`;
+  if (/gemini/i.test(entry.name)) {
+    return `${ag}<img class="pool-logo pool-logo-mono" src="/logos/gemini.svg" alt="" width="12" height="12">`;
+  }
+  if (/claude/i.test(entry.name) && /gpt|openai|codex/i.test(entry.name)) {
+    return `${ag}<img class="pool-logo pool-logo-color" src="/logos/claude.svg" alt="" width="12" height="12"><img class="pool-logo pool-logo-mono" src="/logos/codex.svg" alt="" width="12" height="12">`;
+  }
+  return `${ag}<span class="pace-name-text">${escapeHtml(entry.name)}</span>`;
+}
+
 function renderWeeklyPace(entries) {
   const section = document.getElementById('weekly-pace-section');
   const rowsEl = document.getElementById('weekly-pace-rows');
@@ -1397,11 +1438,10 @@ function renderWeeklyPace(entries) {
     const title = `${entry.name}: 7d ${Math.round(entry.pct7)}% vs ${Math.round(entry.exp7)}% expected`
       + (entry.pct5 != null ? `, 5h ${Math.round(entry.pct5)}%` : '');
     return `
-      <div class="pace-row${entry.full ? ' blocked' : ''}" data-pace-provider="${entry.provider}">
+      <div class="pace-row${entry.full ? ' blocked' : ''}" data-pace-provider="${entry.provider}" data-pace-name="${escapeHtml(entry.name)}">
         <span class="pace-rank${isTop ? ' top' : ''}">#${index + 1}</span>
-        <span class="pace-name" title="${escapeHtml(title)}">
-          <span class="pace-dot" style="background:${entry.color || `var(--${entry.provider})`}"></span>
-          <span class="pace-name-text">${escapeHtml(entry.name)}</span>
+        <span class="pace-name" title="${escapeHtml(title)}" aria-label="${escapeHtml(entry.name)}">
+          ${paceLogosHtml(entry)}
         </span>
         <div class="pace-track">
           ${barStyle ? `<div class="pace-bar" style="${barStyle}"></div>` : ''}
@@ -1699,7 +1739,7 @@ async function refresh() {
       };
       for (const [pool, items] of grouped) {
         const accent = /gemini/i.test(pool) ? undefined : 'var(--antigravity-partner)';
-        cards.push(`<div class="model-group-head">${escapeHtml(pool)}</div>`);
+        cards.push(`<div class="model-group-head">${poolLogosHtml(pool)}</div>`);
         for (const model of items) cards.push(renderModel(model, true, accent));
         const pool5h = items.find(m => (m.window_minutes || 0) * 60 * 1000 === FIVE_HOURS_MS);
         const pool7d = items.find(m => (m.window_minutes || 0) * 60 * 1000 === SEVEN_DAYS_MS);
