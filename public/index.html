@@ -210,6 +210,112 @@
     border-radius: 24px;
     background: var(--surface-1);
   }
+  .pace-summary {
+    padding: 14px 20px;
+  }
+  .pace-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .pace-title {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+  .pace-hint {
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+  .pace-row {
+    display: grid;
+    grid-template-columns: 22px minmax(92px, 128px) 1fr 44px;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 0;
+    font-size: 13px;
+  }
+  .pace-row + .pace-row {
+    border-top: 1px solid var(--border);
+  }
+  .pace-row.blocked {
+    opacity: 0.55;
+  }
+  .pace-rank {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .pace-rank.top { color: var(--good); }
+  .pace-name {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: 500;
+    min-width: 0;
+  }
+  .pace-name-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .pace-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    flex: none;
+  }
+  .pace-tag {
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+  .pace-track {
+    position: relative;
+    height: 7px;
+    border-radius: 4px;
+    background: var(--track);
+  }
+  .pace-zero {
+    position: absolute;
+    left: 50%;
+    top: -2px;
+    bottom: -2px;
+    width: 1.5px;
+    margin-left: -0.75px;
+    background: var(--text-muted);
+    opacity: 0.65;
+  }
+  .pace-bar {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    border-radius: 4px;
+  }
+  .pace-delta {
+    text-align: right;
+    font-size: 12px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .pace-delta.under { color: var(--good); }
+  .pace-delta.even { color: var(--text-muted); }
+  .pace-delta.warning { color: var(--warning); }
+  .pace-delta.critical { color: var(--critical); }
+  .pace-legend {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 6px;
+    font-size: 11px;
+    color: var(--text-muted);
+  }
   .provider-logo {
     width: 20px;
     height: 20px;
@@ -528,6 +634,9 @@
       .page { padding-top: calc(36px + env(safe-area-inset-top)); }
     }
     .usage-section { padding: 12px 14px; margin-bottom: 10px; }
+    .pace-summary { padding: 10px 14px; }
+    .pace-row { grid-template-columns: 20px minmax(84px, 108px) 1fr 40px; gap: 6px; padding: 4px 0; font-size: 12.5px; }
+    .pace-delta { font-size: 11.5px; }
     .section-head { margin-bottom: 12px; }
     .meter-bar, .sub { margin-top: 6px; }
     .meter-pace-track { margin-top: 4px; }
@@ -547,6 +656,18 @@
 <div class="viz-root">
   <div class="page">
     <div id="error" class="error hidden"></div>
+
+    <section class="usage-section pace-summary hidden" id="weekly-pace-section" aria-label="Weekly pace priority">
+      <div class="pace-head">
+        <span class="pace-title">Weekly pace</span>
+        <span class="pace-hint">use first</span>
+      </div>
+      <div id="weekly-pace-rows"></div>
+      <div class="pace-legend">
+        <span>← spare quota</span>
+        <span>ahead of pace →</span>
+      </div>
+    </section>
 
     <section class="usage-section hidden" id="claude-section">
       <div class="section-head">
@@ -1188,6 +1309,55 @@ function updateTab(meters) {
   setFavicon(cssVar('--' + worst.status) || '#888');
 }
 
+function renderWeeklyPace(entries) {
+  const section = document.getElementById('weekly-pace-section');
+  const rowsEl = document.getElementById('weekly-pace-rows');
+  if (entries.length < 2) {
+    section.classList.add('hidden');
+    rowsEl.innerHTML = '';
+    return;
+  }
+  const ranked = entries
+    .map((entry) => ({
+      ...entry,
+      delta: Math.max(0, Math.min(100, entry.percent)) - Math.max(0, Math.min(100, entry.expected)),
+    }))
+    .sort((a, b) => Number(a.blocked) - Number(b.blocked) || a.delta - b.delta || a.percent - b.percent);
+
+  const scale = Math.max(50, ...ranked.map(e => Math.abs(e.delta)));
+  rowsEl.innerHTML = ranked.map((entry, index) => {
+    const rounded = Math.round(entry.delta);
+    const deltaText = rounded > 0 ? `+${rounded}%` : rounded === 0 ? '0%' : `${rounded}%`;
+    const cls = rounded < 0 ? 'under' : rounded >= 25 ? 'critical' : rounded >= 10 ? 'warning' : 'even';
+    const barColor = rounded < 0 ? 'var(--good)'
+      : rounded >= 25 ? 'var(--critical)'
+      : rounded >= 10 ? 'var(--warning)'
+      : 'var(--text-muted)';
+    const widthPct = Math.min(50, (Math.abs(entry.delta) / scale) * 50);
+    const barStyle = rounded < 0
+      ? `right:50%;width:${widthPct.toFixed(1)}%;background:${barColor}`
+      : rounded > 0
+      ? `left:50%;width:${widthPct.toFixed(1)}%;background:${barColor}`
+      : '';
+    const isTop = index === 0 && !entry.blocked && rounded < 0;
+    return `
+      <div class="pace-row${entry.blocked ? ' blocked' : ''}" data-pace-provider="${entry.provider}">
+        <span class="pace-rank${isTop ? ' top' : ''}">#${index + 1}</span>
+        <span class="pace-name" title="${escapeHtml(entry.name)}: ${Math.round(entry.percent)}% used vs ${Math.round(entry.expected)}% expected">
+          <span class="pace-dot" style="background:var(--${entry.provider})"></span>
+          <span class="pace-name-text">${escapeHtml(entry.name)}</span>
+          ${entry.blockReason ? `<span class="pace-tag">${entry.blockReason}</span>` : ''}
+        </span>
+        <div class="pace-track">
+          ${barStyle ? `<div class="pace-bar" style="${barStyle}"></div>` : ''}
+          <div class="pace-zero"></div>
+        </div>
+        <span class="pace-delta ${cls}">${deltaText}</span>
+      </div>`;
+  }).join('');
+  section.classList.remove('hidden');
+}
+
 function showProvider(section, response) {
   const fetchedAt = response.headers.get('X-Data-Fetched-At');
   const stale = response.headers.get('X-Data-Stale') === 'true';
@@ -1221,6 +1391,7 @@ async function refresh() {
   // dot:false meters (the monthly credit cap) still show in the title but never
   // drive the favicon — a depleted cap you can't reset shouldn't nag all month.
   const meters = [];
+  const weeklyEntries = [];
   let provider = null;
   function render(opts) {
     const p = opts.percent ?? 0;
@@ -1244,10 +1415,11 @@ async function refresh() {
 
     const sessionResetsAt = data.five_hour?.resets_at ?? sessionLimit?.resets_at;
     const sessionPace = expectedProgress(sessionResetsAt, FIVE_HOURS_MS);
+    const sessionPct = data.five_hour?.utilization ?? sessionLimit?.percent ?? 0;
     cards.push(render({
       tag: '5h',
       label: '5h',
-      percent: data.five_hour?.utilization ?? sessionLimit?.percent ?? 0,
+      percent: sessionPct,
       statusText: sessionLimit?.severity,
       resetsAt: sessionResetsAt,
       expectedPercent: sessionPace,
@@ -1256,15 +1428,26 @@ async function refresh() {
 
     const weeklyResetsAt = data.seven_day?.resets_at ?? weeklyLimit?.resets_at;
     const weeklyPace = expectedProgress(weeklyResetsAt, SEVEN_DAYS_MS);
+    const weeklyPct = data.seven_day?.utilization ?? weeklyLimit?.percent ?? 0;
     cards.push(render({
       tag: '7d',
       label: '7d',
-      percent: data.seven_day?.utilization ?? weeklyLimit?.percent ?? 0,
+      percent: weeklyPct,
       statusText: weeklyLimit?.severity,
       resetsAt: weeklyResetsAt,
       expectedPercent: weeklyPace,
       history: windowHistory('weekly', weeklyResetsAt, SEVEN_DAYS_MS),
     }));
+    if (weeklyPace != null) {
+      weeklyEntries.push({
+        provider: 'claude',
+        name: 'Claude',
+        percent: weeklyPct,
+        expected: weeklyPace,
+        blocked: sessionPct >= 100 || weeklyPct >= 100,
+        blockReason: weeklyPct >= 100 ? '7d full' : sessionPct >= 100 ? '5h full' : '',
+      });
+    }
 
     // Per-model weekly caps (e.g. Fable) arrive as `weekly_scoped` limits; their
     // share of the overall weekly limit is matched by index in `weekly_scoped_shares`.
@@ -1356,8 +1539,8 @@ async function refresh() {
     const limits = Array.isArray(data.codex?.windows) ? data.codex.windows : data.limits;
     if (!Array.isArray(limits) || !limits.length) throw new Error('Codex returned no rate-limit windows');
 
-    const cards = limits
-      .filter(limit => Number.isFinite(limit?.percent))
+    const validLimits = limits.filter(limit => Number.isFinite(limit?.percent));
+    const cards = validLimits
       .map((limit) => {
         const resetsAt = limit.resets_at;
         const windowMs = (limit.window_minutes || 0) * 60 * 1000;
@@ -1373,6 +1556,23 @@ async function refresh() {
           history: windowHistory(codexMetricId(limit), resetsAt, windowMs),
         });
       });
+    const codex5h = validLimits.find(l => (l.window_minutes || 0) * 60 * 1000 === FIVE_HOURS_MS);
+    const codex7d = validLimits.find(l => (l.window_minutes || 0) * 60 * 1000 === SEVEN_DAYS_MS);
+    if (codex7d) {
+      const codex7dPace = expectedProgress(codex7d.resets_at, SEVEN_DAYS_MS);
+      if (codex7dPace != null) {
+        const blocked5h = (codex5h?.percent ?? 0) >= 100;
+        const blocked7d = codex7d.percent >= 100;
+        weeklyEntries.push({
+          provider: 'codex',
+          name: 'Codex',
+          percent: codex7d.percent,
+          expected: codex7dPace,
+          blocked: blocked5h || blocked7d,
+          blockReason: blocked7d ? '7d full' : blocked5h ? '5h full' : '',
+        });
+      }
+    }
     const individualLimit = data.codex?.individual_limit;
     if (individualLimit && Number.isFinite(individualLimit.percent)) {
       const valueText = individualLimit.used != null
@@ -1445,6 +1645,23 @@ async function refresh() {
       for (const [pool, items] of grouped) {
         cards.push(`<div class="model-group-head">${escapeHtml(pool)}</div>`);
         for (const model of items) cards.push(renderModel(model, true));
+        const pool5h = items.find(m => (m.window_minutes || 0) * 60 * 1000 === FIVE_HOURS_MS);
+        const pool7d = items.find(m => (m.window_minutes || 0) * 60 * 1000 === SEVEN_DAYS_MS);
+        if (pool7d) {
+          const pool7dPace = expectedProgress(pool7d.resets_at, SEVEN_DAYS_MS);
+          if (pool7dPace != null) {
+            const blocked5h = (pool5h?.percent ?? 0) >= 100;
+            const blocked7d = pool7d.percent >= 100;
+            weeklyEntries.push({
+              provider: 'antigravity',
+              name: pool,
+              percent: pool7d.percent,
+              expected: pool7dPace,
+              blocked: blocked5h || blocked7d,
+              blockReason: blocked7d ? '7d full' : blocked5h ? '5h full' : '',
+            });
+          }
+        }
       }
       for (const model of ungrouped) cards.push(renderModel(model, false));
     }
@@ -1475,6 +1692,8 @@ async function refresh() {
     antigravityCardsEl.innerHTML = '';
     lastError = err;
   }
+
+  renderWeeklyPace(weeklyEntries);
 
   if (visibleSections) {
     errorEl.classList.add('hidden');
