@@ -188,6 +188,12 @@
   .usage-section:not(.hidden) + .usage-section:not(.hidden) {
     margin-top: 20px;
   }
+  .provider-logo {
+    width: 20px;
+    height: 20px;
+    margin-right: 8px;
+    vertical-align: -3px;
+  }
   .section-head {
     display: flex;
     align-items: baseline;
@@ -489,7 +495,7 @@
 
     <section class="usage-section hidden" id="claude-section">
       <div class="section-head">
-        <h2>Claude Usage</h2>
+        <h2><img class="provider-logo" src="/logos/claude.svg" alt="" width="20" height="20">Claude</h2>
         <span class="updated" id="claude-updated">loading…</span>
       </div>
       <div class="resets hidden" id="claude-resets"></div>
@@ -498,7 +504,7 @@
 
     <section class="usage-section hidden" id="codex-section">
       <div class="section-head">
-        <h2>Codex Usage</h2>
+        <h2><img class="provider-logo" src="/logos/codex.svg" alt="" width="20" height="20">Codex</h2>
         <span class="updated" id="codex-updated">loading…</span>
       </div>
       <div class="resets hidden" id="codex-resets"></div>
@@ -507,7 +513,7 @@
 
     <section class="usage-section hidden" id="antigravity-section">
       <div class="section-head">
-        <h2>Antigravity Usage</h2>
+        <h2><img class="provider-logo" src="/logos/antigravity.svg" alt="" width="20" height="20">Antigravity</h2>
         <span class="updated" id="antigravity-updated">loading…</span>
       </div>
       <div class="cards" id="antigravity-cards"></div>
