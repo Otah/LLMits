@@ -60,7 +60,7 @@
     --text-secondary:  #c6c6c8;
     --text-muted:      #99999e;
     --border:          rgba(255,255,255,0.12);
-    --track:           #111112;
+    --track:           #343436;
     --history-link:    #93bffa;
     --row-hover:       #262628;
     --claude:          #b16d52;
@@ -93,17 +93,7 @@
     margin: 0 auto;
     padding: calc(14px + env(safe-area-inset-top)) calc(20px + env(safe-area-inset-right)) calc(64px + env(safe-area-inset-bottom)) calc(20px + env(safe-area-inset-left));
   }
-  header {
-    position: relative;
-    margin-bottom: 14px;
-  }
-  h1 {
-    position: absolute;
-    margin: 0;
-    font-size: 19px;
-    font-weight: 600;
-    line-height: 44px;
-  }
+  header { margin-bottom: 10px; }
   .settings {
     color: var(--text-secondary);
     font-size: 14px;
@@ -111,8 +101,9 @@
   .settings > summary {
     display: grid;
     place-items: center;
-    width: 44px;
-    height: 44px;
+    position: relative;
+    width: 32px;
+    height: 32px;
     margin-left: auto;
     border-radius: 50%;
     border: 1px solid var(--border);
@@ -121,6 +112,11 @@
     color: var(--text-primary);
     cursor: pointer;
     list-style: none;
+  }
+  .settings > summary::before {
+    content: "";
+    position: absolute;
+    inset: -6px;
   }
   .settings > summary::-webkit-details-marker { display: none; }
   .settings[open] > summary { background: var(--text-primary); color: var(--surface-1); }
@@ -299,13 +295,7 @@
     height: 10px;
     border-radius: 5px;
     background-color: var(--track);
-    background-image: repeating-linear-gradient(135deg, transparent 0 3px,
-      color-mix(in srgb, var(--accent) 26%, transparent) 3px 4px);
     overflow: hidden;
-  }
-  :root[data-theme="dark"] .meter-track {
-    background-image: repeating-linear-gradient(135deg, transparent 0 4px,
-      color-mix(in srgb, var(--accent) 58%, #505054) 4px 6px);
   }
   .meter-expected {
     position: absolute;
@@ -356,16 +346,10 @@
     align-items: center;
     gap: 4px;
   }
-  .history-toggle {
-    margin-left: auto;
+  .history-toggle { margin-left: auto; }
+  .card[aria-expanded="true"] .history-toggle,
+  .card:focus-visible .history-toggle {
     color: var(--history-link);
-    font-weight: 500;
-    white-space: nowrap;
-    text-underline-offset: 3px;
-  }
-  .card[aria-expanded="false"] .history-hide,
-  .card[aria-expanded="true"] .history-show {
-    display: none;
   }
   .note {
     margin-top: 5px;
@@ -381,7 +365,7 @@
       background: var(--row-hover);
       box-shadow: 0 0 0 6px var(--row-hover);
     }
-    .card[data-key]:hover .history-toggle { text-decoration: underline; }
+    .card[data-key]:hover .history-toggle { color: var(--history-link); }
   }
   .card[data-key]:focus-visible {
     outline: 2px solid var(--text-muted);
@@ -511,10 +495,9 @@
 <div class="viz-root">
   <div class="page">
     <header>
-      <h1>Usage</h1>
       <details class="settings">
         <summary aria-label="Settings" title="Settings">
-          <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
             <path d="M2 5h16M4 10h12M6 15h8"/>
           </svg>
         </summary>
@@ -1016,12 +999,10 @@ function cardDetails(detail, history) {
     <div class="sub">
       ${detail ? `<span class="sub-detail">${detail}</span>` : ''}
       ${history ? `
-        <span class="history-toggle">
+        <span class="history-toggle" title="Toggle usage history" role="img" aria-label="Usage history">
           <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M2 2v12h12M5 10l3-4 3 2 3-5"/>
           </svg>
-          <span class="history-show">History</span>
-          <span class="history-hide">Hide history</span>
         </span>` : ''}
     </div>
   `;

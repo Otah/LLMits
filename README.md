@@ -33,7 +33,7 @@ sample data across different settings:
   Open **Settings** at the top right to choose between a **Separate bar**
   below the meter (default) and a **Marker on usage bar** (vertical tick).
   The choice is remembered in `localStorage`.
-- **Usage history** — click anywhere on a row marked **History** or focus it
+- **Usage history** — click anywhere on a row with a chart icon or focus it
   and press `Enter` or `Space` to open or close the chart. The chart includes
   an even-pace line when the window and limit are known. Hover or tap the chart
   to inspect individual readings. Extra usage credits are charted as money (see
