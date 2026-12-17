@@ -197,8 +197,13 @@
   }
   .cards {
     display: grid;
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
     gap: 12px;
+  }
+  .card-wide,
+  .card:only-child {
+    grid-column: 1 / -1;
   }
   .card {
     background: var(--surface-1);
@@ -210,6 +215,7 @@
     display: flex;
     align-items: baseline;
     justify-content: space-between;
+    gap: 8px;
     margin-bottom: 10px;
   }
   .card-compact {
@@ -243,6 +249,8 @@
     font-size: 12px;
     font-weight: 600;
     color: var(--text-secondary);
+    white-space: nowrap;
+    flex-shrink: 0;
   }
   .status-dot {
     width: 8px;
@@ -435,7 +443,7 @@
     h2 { font-size: 16px; }
     .updated { font-size: 12px; }
     .resets { font-size: 12px; margin: -2px 0 6px; }
-    .cards { gap: 6px; }
+    .cards { grid-template-columns: 1fr; gap: 6px; }
     .card {
       display: grid;
       grid-template-columns: 1fr auto;
@@ -925,9 +933,9 @@ function setCards(container, html) {
   openHistory.forEach(loadHistory);
 }
 
-function compactCard({ tag, label, note, history }) {
+function compactCard({ tag, label, note, history, wide }) {
   return `
-    <div class="card card-compact"${cardAttrs(history)}>
+    <div class="card card-compact${wide ? ' card-wide' : ''}"${cardAttrs(history)}>
       <div class="card-head">
         <span class="label">${label}</span>
       </div>
@@ -937,7 +945,7 @@ function compactCard({ tag, label, note, history }) {
   `;
 }
 
-function meterCard({ label, percent, statusText, sub, expectedPercent, note, valueText, history }) {
+function meterCard({ label, percent, statusText, sub, expectedPercent, note, valueText, history, wide }) {
   const status = severityToStatus(statusText, percent);
   const color = STATUS_COLOR[status];
   const pct = Math.max(0, Math.min(100, percent));
@@ -945,7 +953,7 @@ function meterCard({ label, percent, statusText, sub, expectedPercent, note, val
   const expPct = hasPace ? Math.max(0, Math.min(100, expectedPercent)) : 0;
   const noteHtml = note ? `<div class="note">${note}</div>` : '';
   return `
-    <div class="card"${cardAttrs(history)}>
+    <div class="card${wide ? ' card-wide' : ''}"${cardAttrs(history)}>
       <div class="card-head">
         <span class="label">${label}</span>
         <span class="status-pill"><span class="status-dot" style="background:${color}"></span>${pct.toFixed(0)}%</span>
@@ -1145,12 +1153,14 @@ async function refresh() {
           label: 'Extra usage credits',
           note: `Unlimited — spent ${fmtMoney(eu.used_credits, eu.currency, eu.decimal_places)} this month.`,
           history: creditsHistory,
+          wide: true,
         }));
       } else if (Number(eu.monthly_limit) === 0) {
         cards.push(renderCompact({
           tag: '€',
           label: 'No extra usage credits',
           note: `Monthly limit set to ${fmtMoney(0, eu.currency, 0)}.`,
+          wide: true,
         }));
       } else {
         const euValue = `${fmtMoney(eu.used_credits, eu.currency, eu.decimal_places)} <span class="value-of">of ${fmtMoney(eu.monthly_limit, eu.currency, eu.decimal_places)}</span>`;
@@ -1177,6 +1187,7 @@ async function refresh() {
           expectedPercent: euPace,
           history: creditsHistory,
           note: euNote,
+          wide: true,
         }));
       }
     }
@@ -1232,6 +1243,7 @@ async function refresh() {
         percent: individualLimit.percent,
         valueText,
         sub: subLine(fmtReset(individualLimit.resets_at)),
+        wide: true,
         // Its window length isn't reported, so there is no even-pace line.
         history: {
           ...windowHistory('codex_individual', individualLimit.resets_at),
@@ -1290,6 +1302,7 @@ async function refresh() {
         percent: promptCredits.percent,
         valueText,
         sub: subLine(`${fmtCount(promptCredits.available)} remaining`),
+        wide: true,
         history: {
           ...windowHistory('antigravity_prompt_credits', null),
           end: Date.now(),
