@@ -93,33 +93,26 @@
     margin: 0 auto;
     padding: calc(14px + env(safe-area-inset-top)) calc(20px + env(safe-area-inset-right)) calc(64px + env(safe-area-inset-bottom)) calc(20px + env(safe-area-inset-left));
   }
-  header { margin-bottom: 10px; }
   .settings {
     color: var(--text-secondary);
     font-size: 14px;
   }
   .settings > summary {
-    display: grid;
-    place-items: center;
-    position: relative;
-    width: 32px;
-    height: 32px;
-    margin-left: auto;
-    border-radius: 50%;
-    border: 1px solid var(--border);
-    background: var(--surface-1);
-    background: color-mix(in srgb, var(--text-primary) 10%, var(--surface-1));
-    color: var(--text-primary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 44px;
+    width: fit-content;
+    margin-inline: auto;
+    padding-inline: 12px;
+    color: var(--text-muted);
+    font-size: 13px;
     cursor: pointer;
     list-style: none;
   }
-  .settings > summary::before {
-    content: "";
-    position: absolute;
-    inset: -6px;
-  }
   .settings > summary::-webkit-details-marker { display: none; }
-  .settings[open] > summary { background: var(--text-primary); color: var(--surface-1); }
+  .settings[open] > summary, .settings > summary:hover { color: var(--text-primary); }
   .settings-section {
     padding: 14px 0;
   }
@@ -472,6 +465,14 @@
   }
   .hidden { display: none; }
 
+  @media (pointer: coarse) {
+    .usage-section, .usage-section * {
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+    }
+  }
+
   @media (max-width: 650px) {
     .page {
       padding: calc(10px + env(safe-area-inset-top)) calc(18px + env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) calc(18px + env(safe-area-inset-left));
@@ -480,9 +481,12 @@
     @media (hover: none) and (pointer: coarse) {
       .page { padding-top: calc(36px + env(safe-area-inset-top)); }
     }
-    .usage-section { padding: 14px; }
+    .usage-section { padding: 12px 14px; margin-bottom: 10px; }
+    .section-head { margin-bottom: 12px; }
+    .meter-bar, .sub { margin-top: 6px; }
+    .meter-pace-track { margin-top: 4px; }
     h2, .card-head { font-size: 14px; }
-    .cards { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+    .cards { grid-template-columns: minmax(0, 1fr); gap: 12px; }
     .updated, .resets, .sub { font-size: 12px; }
     .meter-track { height: 8px; }
     .chart-plot { height: 80px; }
@@ -494,12 +498,42 @@
 <body>
 <div class="viz-root">
   <div class="page">
-    <header>
+    <div id="error" class="error hidden"></div>
+
+    <section class="usage-section hidden" id="claude-section">
+      <div class="section-head">
+        <h2><img class="provider-logo" src="/logos/claude.svg" alt="" width="20" height="20">Claude</h2>
+        <span class="updated"></span>
+      </div>
+      <div class="resets hidden" id="claude-resets"></div>
+      <div class="cards" id="claude-cards"></div>
+    </section>
+
+    <section class="usage-section hidden" id="codex-section">
+      <div class="section-head">
+        <h2><img class="provider-logo provider-logo-codex" src="/logos/codex.svg" alt="" width="20" height="20">Codex</h2>
+        <span class="updated"></span>
+      </div>
+      <div class="resets hidden" id="codex-resets"></div>
+      <div class="cards" id="codex-cards"></div>
+    </section>
+
+    <section class="usage-section hidden" id="antigravity-section">
+      <div class="section-head">
+        <h2><img class="provider-logo" src="/logos/antigravity.svg" alt="" width="20" height="20">Antigravity</h2>
+        <span class="updated"></span>
+      </div>
+      <div class="cards" id="antigravity-cards"></div>
+    </section>
+
+    <footer>
       <details class="settings">
-        <summary aria-label="Settings" title="Settings">
-          <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
-            <path d="M2 5h16M4 10h12M6 15h8"/>
+        <summary>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
+            <path d="M10 2h4l.6 2.5 2 .9 2.3-1.3 2 3.5-1.9 1.8v1l.1 2.2 1.8 1.8-2 3.5-2.3-1.3-2 .9L14 20h-4l-.6-2.5-2-.9-2.3 1.3-2-3.5 1.9-1.8V9.4L3.1 7.6l2-3.5 2.3 1.3 2-.9Z" transform="translate(0 1)"/>
+            <circle cx="12" cy="12" r="3.3"/>
           </svg>
+          Settings
         </summary>
         <div class="settings-section" role="group" aria-labelledby="theme-label">
           <span class="title-settings-label" id="theme-label">Appearance</span>
@@ -548,34 +582,7 @@
           </div>
         </div>
       </details>
-    </header>
-    <div id="error" class="error hidden"></div>
-
-    <section class="usage-section hidden" id="claude-section">
-      <div class="section-head">
-        <h2><img class="provider-logo" src="/logos/claude.svg" alt="" width="20" height="20">Claude</h2>
-        <span class="updated"></span>
-      </div>
-      <div class="resets hidden" id="claude-resets"></div>
-      <div class="cards" id="claude-cards"></div>
-    </section>
-
-    <section class="usage-section hidden" id="codex-section">
-      <div class="section-head">
-        <h2><img class="provider-logo provider-logo-codex" src="/logos/codex.svg" alt="" width="20" height="20">Codex</h2>
-        <span class="updated"></span>
-      </div>
-      <div class="resets hidden" id="codex-resets"></div>
-      <div class="cards" id="codex-cards"></div>
-    </section>
-
-    <section class="usage-section hidden" id="antigravity-section">
-      <div class="section-head">
-        <h2><img class="provider-logo" src="/logos/antigravity.svg" alt="" width="20" height="20">Antigravity</h2>
-        <span class="updated"></span>
-      </div>
-      <div class="cards" id="antigravity-cards"></div>
-    </section>
+    </footer>
   </div>
 </div>
 
@@ -1449,6 +1456,10 @@ darkQuery.addEventListener('change', (event) => {
 });
 
 applySelectedTheme(selectedTheme());
+
+document.querySelector('.settings').addEventListener('toggle', (event) => {
+  if (event.target.open) event.target.scrollIntoView({ block: 'nearest' });
+});
 
 const titleInput = document.getElementById('title-input');
 const titleModeInputs = document.querySelectorAll('input[name="title-mode"]');

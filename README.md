@@ -30,7 +30,7 @@ sample data across different settings:
 - **Provider cards** — each bar shows the percentage used. The reset icon
   shows the time left in the window and the local reset time.
 - **Expected usage display** — shows where usage would be at an even pace.
-  Open **Settings** at the top right to choose between a **Separate bar**
+  Open **Settings** below the provider cards to choose between a **Separate bar**
   below the meter (default) and a **Marker on usage bar** (vertical tick).
   The choice is remembered in `localStorage`.
 - **Usage history** — click anywhere on a row with a chart icon or focus it
