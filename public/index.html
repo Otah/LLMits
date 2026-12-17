@@ -218,7 +218,7 @@
     align-items: baseline;
     justify-content: space-between;
     gap: 8px;
-    margin-bottom: 6px;
+    margin-bottom: 8px;
   }
   .pace-title {
     font-size: 11px;
@@ -231,21 +231,11 @@
     font-size: 11px;
     color: var(--text-muted);
   }
-  .pace-cols, .pace-row {
-    display: grid;
-    grid-template-columns: 22px minmax(88px, 120px) 1fr 44px 44px;
-    align-items: center;
-    gap: 6px 8px;
-  }
-  .pace-cols {
-    font-size: 10px;
-    font-weight: 600;
-    color: var(--text-muted);
-    margin-bottom: 2px;
-  }
-  .pace-cols span:nth-child(4) { text-align: right; }
-  .pace-cols span:nth-child(5) { text-align: center; }
   .pace-row {
+    display: grid;
+    grid-template-columns: 22px minmax(92px, 128px) 1fr 44px;
+    align-items: center;
+    gap: 8px;
     padding: 5px 0;
     font-size: 13px;
   }
@@ -280,6 +270,12 @@
     border-radius: 50%;
     flex: none;
   }
+  .pace-tag {
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
   .pace-track {
     position: relative;
     height: 7px;
@@ -313,36 +309,6 @@
   .pace-delta.even { color: var(--text-muted); }
   .pace-delta.warning { color: var(--warning); }
   .pace-delta.critical { color: var(--critical); }
-  .pace-5h {
-    font-size: 11px;
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-    text-align: center;
-    padding: 2px 5px;
-    border-radius: 6px;
-    background: var(--track);
-    color: var(--text-secondary);
-    white-space: nowrap;
-  }
-  .pace-5h.cool {
-    background: rgba(12, 163, 12, 0.14);
-    color: var(--good);
-  }
-  .pace-5h.warm {
-    background: rgba(250, 178, 25, 0.2);
-    color: #9a6500;
-  }
-  :root[data-theme="dark"] .pace-5h.warm {
-    color: var(--warning);
-  }
-  .pace-5h.hot {
-    background: rgba(208, 59, 59, 0.18);
-    color: var(--critical);
-  }
-  :root[data-theme="dark"] .pace-5h.hot {
-    background: rgba(200, 43, 57, 0.28);
-    color: #ff858d;
-  }
   .pace-legend {
     display: flex;
     justify-content: space-between;
@@ -669,10 +635,8 @@
     }
     .usage-section { padding: 12px 14px; margin-bottom: 10px; }
     .pace-summary { padding: 10px 14px; }
-    .pace-cols, .pace-row { grid-template-columns: 20px minmax(76px, 98px) 1fr 38px 38px; gap: 5px; }
-    .pace-row { padding: 4px 0; font-size: 12.5px; }
+    .pace-row { grid-template-columns: 20px minmax(84px, 108px) 1fr 40px; gap: 6px; padding: 4px 0; font-size: 12.5px; }
     .pace-delta { font-size: 11.5px; }
-    .pace-5h { font-size: 10.5px; padding: 1px 4px; }
     .section-head { margin-bottom: 12px; }
     .meter-bar, .sub { margin-top: 6px; }
     .meter-pace-track { margin-top: 4px; }
@@ -695,16 +659,13 @@
 
     <section class="usage-section pace-summary hidden" id="weekly-pace-section" aria-label="Weekly pace priority">
       <div class="pace-head">
-        <span class="pace-title">Use first</span>
-        <span class="pace-hint">7d pace · 5h now</span>
-      </div>
-      <div class="pace-cols" aria-hidden="true">
-        <span></span><span></span><span></span><span>7d</span><span>5h</span>
+        <span class="pace-title">Weekly pace</span>
+        <span class="pace-hint">use first</span>
       </div>
       <div id="weekly-pace-rows"></div>
       <div class="pace-legend">
-        <span>← spare 7d</span>
-        <span>ahead →</span>
+        <span>← spare quota</span>
+        <span>ahead of pace →</span>
       </div>
     </section>
 
@@ -1357,19 +1318,11 @@ function renderWeeklyPace(entries) {
     return;
   }
   const ranked = entries
-    .map((entry) => {
-      const pct7 = Math.max(0, Math.min(100, entry.percent));
-      const exp7 = Math.max(0, Math.min(100, entry.expected));
-      const pct5 = entry.sessionPercent != null ? Math.max(0, Math.min(100, entry.sessionPercent)) : null;
-      const exp5 = entry.sessionExpected != null ? Math.max(0, Math.min(100, entry.sessionExpected)) : null;
-      const delta5 = pct5 != null && exp5 != null ? pct5 - exp5 : null;
-      const full = pct7 >= 100 || (pct5 != null && pct5 >= 100);
-      const hot5h = pct5 != null && (pct5 >= 85 || (delta5 != null && delta5 >= 25));
-      const warm5h = !hot5h && pct5 != null && (pct5 >= 70 || (delta5 != null && delta5 >= 10));
-      const tier = full ? 2 : (pct5 != null && pct5 >= 85) ? 1 : 0;
-      return { ...entry, pct7, exp7, pct5, delta: pct7 - exp7, full, hot5h, warm5h, tier };
-    })
-    .sort((a, b) => a.tier - b.tier || a.delta - b.delta || (a.pct5 ?? 0) - (b.pct5 ?? 0) || a.pct7 - b.pct7);
+    .map((entry) => ({
+      ...entry,
+      delta: Math.max(0, Math.min(100, entry.percent)) - Math.max(0, Math.min(100, entry.expected)),
+    }))
+    .sort((a, b) => Number(a.blocked) - Number(b.blocked) || a.delta - b.delta || a.percent - b.percent);
 
   const scale = Math.max(50, ...ranked.map(e => Math.abs(e.delta)));
   rowsEl.innerHTML = ranked.map((entry, index) => {
@@ -1382,31 +1335,24 @@ function renderWeeklyPace(entries) {
       : 'var(--text-muted)';
     const widthPct = Math.min(50, (Math.abs(entry.delta) / scale) * 50);
     const barStyle = rounded < 0
-      ? `right:50%;width:${widthPct.toFixed(1)}%;background:${barColor}${entry.tier === 1 ? ';opacity:0.6' : ''}`
+      ? `right:50%;width:${widthPct.toFixed(1)}%;background:${barColor}`
       : rounded > 0
       ? `left:50%;width:${widthPct.toFixed(1)}%;background:${barColor}`
       : '';
-    const isTop = index === 0 && entry.tier === 0 && rounded <= 0;
-    const pill5hCls = entry.pct5 == null ? ''
-      : entry.hot5h ? ' hot'
-      : entry.warm5h ? ' warm'
-      : entry.pct5 <= 25 ? ' cool' : '';
-    const pill5hText = entry.pct5 == null ? '—' : `${Math.round(entry.pct5)}%`;
-    const title = `${entry.name}: 7d ${Math.round(entry.pct7)}% vs ${Math.round(entry.exp7)}% expected`
-      + (entry.pct5 != null ? `, 5h ${Math.round(entry.pct5)}%` : '');
+    const isTop = index === 0 && !entry.blocked && rounded < 0;
     return `
-      <div class="pace-row${entry.full ? ' blocked' : ''}" data-pace-provider="${entry.provider}">
+      <div class="pace-row${entry.blocked ? ' blocked' : ''}" data-pace-provider="${entry.provider}">
         <span class="pace-rank${isTop ? ' top' : ''}">#${index + 1}</span>
-        <span class="pace-name" title="${escapeHtml(title)}">
+        <span class="pace-name" title="${escapeHtml(entry.name)}: ${Math.round(entry.percent)}% used vs ${Math.round(entry.expected)}% expected">
           <span class="pace-dot" style="background:var(--${entry.provider})"></span>
           <span class="pace-name-text">${escapeHtml(entry.name)}</span>
+          ${entry.blockReason ? `<span class="pace-tag">${entry.blockReason}</span>` : ''}
         </span>
         <div class="pace-track">
           ${barStyle ? `<div class="pace-bar" style="${barStyle}"></div>` : ''}
           <div class="pace-zero"></div>
         </div>
         <span class="pace-delta ${cls}">${deltaText}</span>
-        <span class="pace-5h${pill5hCls}" aria-label="5h ${pill5hText}">${pill5hText}</span>
       </div>`;
   }).join('');
   section.classList.remove('hidden');
@@ -1498,8 +1444,8 @@ async function refresh() {
         name: 'Claude',
         percent: weeklyPct,
         expected: weeklyPace,
-        sessionPercent: sessionPct,
-        sessionExpected: sessionPace,
+        blocked: sessionPct >= 100 || weeklyPct >= 100,
+        blockReason: weeklyPct >= 100 ? '7d full' : sessionPct >= 100 ? '5h full' : '',
       });
     }
 
@@ -1615,13 +1561,15 @@ async function refresh() {
     if (codex7d) {
       const codex7dPace = expectedProgress(codex7d.resets_at, SEVEN_DAYS_MS);
       if (codex7dPace != null) {
+        const blocked5h = (codex5h?.percent ?? 0) >= 100;
+        const blocked7d = codex7d.percent >= 100;
         weeklyEntries.push({
           provider: 'codex',
           name: 'Codex',
           percent: codex7d.percent,
           expected: codex7dPace,
-          sessionPercent: codex5h?.percent ?? null,
-          sessionExpected: codex5h ? expectedProgress(codex5h.resets_at, FIVE_HOURS_MS) : null,
+          blocked: blocked5h || blocked7d,
+          blockReason: blocked7d ? '7d full' : blocked5h ? '5h full' : '',
         });
       }
     }
@@ -1702,13 +1650,15 @@ async function refresh() {
         if (pool7d) {
           const pool7dPace = expectedProgress(pool7d.resets_at, SEVEN_DAYS_MS);
           if (pool7dPace != null) {
+            const blocked5h = (pool5h?.percent ?? 0) >= 100;
+            const blocked7d = pool7d.percent >= 100;
             weeklyEntries.push({
               provider: 'antigravity',
               name: pool,
               percent: pool7d.percent,
               expected: pool7dPace,
-              sessionPercent: pool5h?.percent ?? null,
-              sessionExpected: pool5h ? expectedProgress(pool5h.resets_at, FIVE_HOURS_MS) : null,
+              blocked: blocked5h || blocked7d,
+              blockReason: blocked7d ? '7d full' : blocked5h ? '5h full' : '',
             });
           }
         }
