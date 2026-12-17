@@ -46,6 +46,7 @@
     --claude:          #b66b4f;
     --codex:           #55555a;
     --antigravity:     #796bae;
+    --antigravity-partner: #49719e;
     --chart-line:      #2a78d6;
     --good:            #0ca30c;
     --warning:         #fab219;
@@ -66,6 +67,7 @@
     --claude:          #b16d52;
     --codex:           #c6c6c6;
     --antigravity:     #796caf;
+    --antigravity-partner: #547aa5;
     --chart-line:      #3987e5;
     --good:            #0ca30c;
     --warning:         #fab219;
@@ -1253,7 +1255,7 @@ function compactCard({ label, note, history }) {
   `;
 }
 
-function meterCard({ label, percent, resetsAt, sub, expectedPercent, note, valueText, history, wide }, status) {
+function meterCard({ label, percent, resetsAt, sub, expectedPercent, note, valueText, history, wide, accent }, status) {
   const pct = Math.max(0, Math.min(100, percent));
   const hasPace = expectedPercent != null;
   const expPct = hasPace ? Math.max(0, Math.min(100, expectedPercent)) : 0;
@@ -1262,7 +1264,7 @@ function meterCard({ label, percent, resetsAt, sub, expectedPercent, note, value
   const badge = status === 'good' ? `<span class="usage-pct">${percentage}</span>`
     : `<span class="usage-pct ${status}" role="img" aria-label="${percentage}, ${status}">${percentage}</span>`;
   return `
-    <div class="card${wide ? ' card-wide' : ''}"${cardAttrs(history)}>
+    <div class="card${wide ? ' card-wide' : ''}"${accent ? ` style="--accent:${accent}"` : ''}${cardAttrs(history)}>
       <div class="card-head">
         <div class="card-title">
           <span class="label">${label}</span>
@@ -1398,7 +1400,7 @@ function renderWeeklyPace(entries) {
       <div class="pace-row${entry.full ? ' blocked' : ''}" data-pace-provider="${entry.provider}">
         <span class="pace-rank${isTop ? ' top' : ''}">#${index + 1}</span>
         <span class="pace-name" title="${escapeHtml(title)}">
-          <span class="pace-dot" style="background:var(--${entry.provider})"></span>
+          <span class="pace-dot" style="background:${entry.color || `var(--${entry.provider})`}"></span>
           <span class="pace-name-text">${escapeHtml(entry.name)}</span>
         </span>
         <div class="pace-track">
@@ -1676,7 +1678,7 @@ async function refresh() {
           ungrouped.push(model);
         }
       }
-      const renderModel = (model, shortLabel) => {
+      const renderModel = (model, shortLabel, accent) => {
         const resetsAt = model.resets_at;
         const windowMs = (model.window_minutes || 0) * 60 * 1000;
         const expected = windowMs ? expectedProgress(resetsAt, windowMs) : null;
@@ -1691,12 +1693,14 @@ async function refresh() {
           statusText: model.severity,
           resetsAt,
           expectedPercent: expected,
+          accent,
           history: windowHistory(model.kind, resetsAt, windowMs),
         });
       };
       for (const [pool, items] of grouped) {
+        const accent = /gemini/i.test(pool) ? undefined : 'var(--antigravity-partner)';
         cards.push(`<div class="model-group-head">${escapeHtml(pool)}</div>`);
-        for (const model of items) cards.push(renderModel(model, true));
+        for (const model of items) cards.push(renderModel(model, true, accent));
         const pool5h = items.find(m => (m.window_minutes || 0) * 60 * 1000 === FIVE_HOURS_MS);
         const pool7d = items.find(m => (m.window_minutes || 0) * 60 * 1000 === SEVEN_DAYS_MS);
         if (pool7d) {
@@ -1704,6 +1708,7 @@ async function refresh() {
           if (pool7dPace != null) {
             weeklyEntries.push({
               provider: 'antigravity',
+              color: accent,
               name: pool,
               percent: pool7d.percent,
               expected: pool7dPace,
