@@ -809,6 +809,20 @@
           </div>
         </div>
 
+        <div class="pace-settings favicon-settings" role="group" aria-labelledby="favicon-settings-label">
+          <span class="title-settings-label" id="favicon-settings-label">Favicon</span>
+          <div class="title-settings-options">
+            <label class="title-option">
+              <input type="radio" name="favicon-mode" value="status" checked>
+              Status dot
+            </label>
+            <label class="title-option">
+              <input type="radio" name="favicon-mode" value="use-first">
+              Use first model
+            </label>
+          </div>
+        </div>
+
         <div class="pace-settings" role="group" aria-labelledby="pace-settings-label">
           <span class="title-settings-label" id="pace-settings-label">Expected usage display</span>
           <div class="title-settings-options">
@@ -1344,15 +1358,7 @@ function meterCard({ label, percent, resetsAt, sub, expectedPercent, note, value
   `;
 }
 
-// Reflect the worst meter in the tab so a backgrounded tab shows status at a glance.
-function setFavicon(color) {
-  const c = document.createElement('canvas');
-  c.width = c.height = 32;
-  const ctx = c.getContext('2d');
-  ctx.beginPath();
-  ctx.arc(16, 16, 13, 0, 2 * Math.PI);
-  ctx.fillStyle = color;
-  ctx.fill();
+function setFaviconHref(href) {
   let link = document.querySelector('link[rel="icon"][data-dynamic]');
   if (!link) {
     // Drop the static icon links so there is no ambiguity over which favicon wins.
@@ -1362,7 +1368,95 @@ function setFavicon(color) {
     link.dataset.dynamic = '1';
     document.head.appendChild(link);
   }
-  link.href = c.toDataURL('image/png');
+  link.href = href;
+}
+
+// Reflect the worst meter in the tab so a backgrounded tab shows status at a glance.
+function setFavicon(color) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 32;
+  const ctx = c.getContext('2d');
+  ctx.beginPath();
+  ctx.arc(16, 16, 13, 0, 2 * Math.PI);
+  ctx.fillStyle = color;
+  ctx.fill();
+  setFaviconHref(c.toDataURL('image/png'));
+}
+
+const logoImageCache = new Map();
+function loadLogoImage(src) {
+  let promise = logoImageCache.get(src);
+  if (!promise) {
+    promise = new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => {
+        logoImageCache.delete(src);
+        reject(new Error('Failed to load logo: ' + src));
+      };
+      img.src = src;
+    });
+    logoImageCache.set(src, promise);
+  }
+  return promise;
+}
+
+function faviconLogoSpec(entry) {
+  if (entry.provider === 'claude') {
+    return { primary: '/logos/claude.svg', badge: null, lightBg: false };
+  }
+  if (entry.provider === 'codex') {
+    // Monochrome black logo needs a light backdrop to stay visible on dark tab bars.
+    return { primary: '/logos/codex.svg', badge: null, lightBg: true };
+  }
+  if (/gemini/i.test(entry.name)) {
+    return { primary: '/logos/antigravity.svg', badge: '/logos/gemini.svg', lightBg: false };
+  }
+  if (/claude/i.test(entry.name) && /gpt|openai|codex/i.test(entry.name)) {
+    return { primary: '/logos/antigravity.svg', badge: '/logos/claude.svg', lightBg: false };
+  }
+  return { primary: '/logos/antigravity.svg', badge: null, lightBg: false };
+}
+
+let faviconRenderId = 0;
+
+async function setLogoFavicon(entry, renderId) {
+  const spec = faviconLogoSpec(entry);
+  try {
+    const [primaryImg, badgeImg] = await Promise.all([
+      loadLogoImage(spec.primary),
+      spec.badge ? loadLogoImage(spec.badge) : Promise.resolve(null),
+    ]);
+    if (renderId !== faviconRenderId) return;
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const ctx = c.getContext('2d');
+    if (spec.lightBg) {
+      ctx.beginPath();
+      ctx.arc(32, 32, 31, 0, 2 * Math.PI);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = 'rgba(0, 0, 0, 0.14)';
+      ctx.stroke();
+      ctx.drawImage(primaryImg, 7, 7, 50, 50);
+    } else if (badgeImg) {
+      ctx.drawImage(primaryImg, 0, 0, 44, 44);
+      ctx.beginPath();
+      ctx.arc(43, 43, 21, 0, 2 * Math.PI);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = 'rgba(0, 0, 0, 0.14)';
+      ctx.stroke();
+      ctx.drawImage(badgeImg, 25, 25, 36, 36);
+    } else {
+      ctx.drawImage(primaryImg, 2, 2, 60, 60);
+    }
+    setFaviconHref(c.toDataURL('image/png'));
+  } catch (err) {
+    if (renderId === faviconRenderId) setStatusFavicon(latestMeters);
+  }
 }
 
 function cssVar(name) {
@@ -1370,6 +1464,36 @@ function cssVar(name) {
 }
 
 let latestMeters = [];
+let latestTopEntry = null;
+
+function storedFaviconMode() {
+  try {
+    return localStorage.getItem('favicon-mode') === 'use-first' ? 'use-first' : 'status';
+  } catch (err) {
+    return 'status';
+  }
+}
+
+function setStatusFavicon(meters = latestMeters) {
+  // Favicon reflects only the resettable limits — the ones worth acting on.
+  const dotted = meters.filter(m => m.dot);
+  if (!dotted.length) return;
+  const rank = { spare: 0, good: 0, warning: 1, serious: 2, critical: 3 };
+  const worst = dotted.reduce((a, b) =>
+    rank[b.status] > rank[a.status] || (rank[b.status] === rank[a.status] && b.percent > a.percent) ? b : a
+  );
+  const faviconStatus = worst.status === 'spare' ? 'good' : worst.status;
+  setFavicon(cssVar('--' + faviconStatus) || '#888');
+}
+
+function applyFavicon(meters = latestMeters) {
+  const renderId = ++faviconRenderId;
+  if (storedFaviconMode() === 'use-first' && latestTopEntry) {
+    setLogoFavicon(latestTopEntry, renderId);
+    return;
+  }
+  setStatusFavicon(meters);
+}
 
 function storedTitleSettings() {
   try {
@@ -1397,15 +1521,7 @@ function updateTab(meters) {
   meters = [...meters].sort((a, b) => order.indexOf(a.provider) - order.indexOf(b.provider));
   latestMeters = meters;
   applyWindowTitle(meters);
-  // Favicon reflects only the resettable limits — the ones worth acting on.
-  const dotted = meters.filter(m => m.dot);
-  if (!dotted.length) return;
-  const rank = { spare: 0, good: 0, warning: 1, serious: 2, critical: 3 };
-  const worst = dotted.reduce((a, b) =>
-    rank[b.status] > rank[a.status] || (rank[b.status] === rank[a.status] && b.percent > a.percent) ? b : a
-  );
-  const faviconStatus = worst.status === 'spare' ? 'good' : worst.status;
-  setFavicon(cssVar('--' + faviconStatus) || '#888');
+  applyFavicon(meters);
 }
 
 function poolLogosHtml(pool) {
@@ -1435,15 +1551,8 @@ function paceLogosHtml(entry) {
   return `${ag}<span class="pace-name-text">${escapeHtml(entry.name)}</span>`;
 }
 
-function renderWeeklyPace(entries) {
-  const section = document.getElementById('weekly-pace-section');
-  const rowsEl = document.getElementById('weekly-pace-rows');
-  if (entries.length < 2) {
-    section.classList.add('hidden');
-    rowsEl.innerHTML = '';
-    return;
-  }
-  const ranked = entries
+function rankWeeklyPace(entries) {
+  return entries
     .map((entry) => {
       const pct7 = Math.max(0, Math.min(100, entry.percent));
       const exp7 = Math.max(0, Math.min(100, entry.expected));
@@ -1460,6 +1569,18 @@ function renderWeeklyPace(entries) {
       return { ...entry, pct7, exp7, pct5, delta, delta5, score, full, hot5h, warm5h, cool5h, tier };
     })
     .sort((a, b) => a.tier - b.tier || a.score - b.score || a.delta - b.delta || (a.pct5 ?? 0) - (b.pct5 ?? 0) || a.pct7 - b.pct7);
+}
+
+function renderWeeklyPace(entries) {
+  const section = document.getElementById('weekly-pace-section');
+  const rowsEl = document.getElementById('weekly-pace-rows');
+  const ranked = rankWeeklyPace(entries);
+  latestTopEntry = ranked[0] || null;
+  if (entries.length < 2) {
+    section.classList.add('hidden');
+    rowsEl.innerHTML = '';
+    return;
+  }
 
   const scale = Math.max(50, ...ranked.map(e => Math.abs(e.delta)));
   rowsEl.innerHTML = ranked.map((entry, index) => {
@@ -1847,6 +1968,8 @@ async function refresh() {
     errorEl.textContent = 'Failed to load usage data: ' + (lastError?.message || 'No available usage source.');
     errorEl.classList.remove('hidden');
     latestMeters = [];
+    latestTopEntry = null;
+    faviconRenderId++;
     applyWindowTitle();
     setFavicon(cssVar('--text-muted') || '#888');
   }
@@ -1949,7 +2072,23 @@ titleInput.addEventListener('input', () => {
 });
 
 applyTitleSettings();
-if (isIosStandalonePwa()) titleSettings.classList.add('hidden');
+
+const faviconModeInputs = document.querySelectorAll('input[name="favicon-mode"]');
+const faviconSettings = document.querySelector('.favicon-settings');
+const initialFaviconMode = storedFaviconMode();
+faviconModeInputs.forEach(input => {
+  input.checked = input.value === initialFaviconMode;
+  input.addEventListener('change', () => {
+    if (!input.checked) return;
+    try { localStorage.setItem('favicon-mode', input.value); } catch (err) { /* Storage blocked. */ }
+    applyFavicon();
+  });
+});
+
+if (isIosStandalonePwa()) {
+  titleSettings.classList.add('hidden');
+  faviconSettings.classList.add('hidden');
+}
 
 const paceDisplayInputs = document.querySelectorAll('input[name="pace-display"]');
 let paceDisplay = 'bar';
