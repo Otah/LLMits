@@ -1366,8 +1366,8 @@ function renderWeeklyPace(entries) {
       const exp5 = entry.sessionExpected != null ? Math.max(0, Math.min(100, entry.sessionExpected)) : null;
       const delta5 = pct5 != null && exp5 != null ? pct5 - exp5 : null;
       const full = pct7 >= 100 || (pct5 != null && pct5 >= 100);
-      const hot5h = pct5 != null && (pct5 >= 85 || (delta5 != null && delta5 >= 25));
-      const warm5h = !hot5h && pct5 != null && (pct5 >= 70 || (delta5 != null && delta5 >= 10));
+      const hot5h = pct5 != null && (pct5 >= 85 || (delta5 != null && delta5 >= 20));
+      const warm5h = !hot5h && pct5 != null && (pct5 >= 70 || (delta5 != null && delta5 >= 5));
       const tier = full ? 2 : (pct5 != null && pct5 >= 85) ? 1 : 0;
       return { ...entry, pct7, exp7, pct5, delta: pct7 - exp7, full, hot5h, warm5h, tier };
     })
@@ -1377,10 +1377,10 @@ function renderWeeklyPace(entries) {
   rowsEl.innerHTML = ranked.map((entry, index) => {
     const rounded = Math.round(entry.delta);
     const deltaText = rounded > 0 ? `+${rounded}%` : rounded === 0 ? '0%' : `${rounded}%`;
-    const cls = rounded < 0 ? 'under' : rounded >= 25 ? 'critical' : rounded >= 10 ? 'warning' : 'even';
+    const cls = rounded < 0 ? 'under' : rounded >= 20 ? 'critical' : rounded >= 5 ? 'warning' : 'even';
     const barColor = rounded < 0 ? 'var(--good)'
-      : rounded >= 25 ? 'var(--critical)'
-      : rounded >= 10 ? 'var(--warning)'
+      : rounded >= 20 ? 'var(--critical)'
+      : rounded >= 5 ? 'var(--warning)'
       : 'var(--text-muted)';
     const widthPct = Math.min(50, (Math.abs(entry.delta) / scale) * 50);
     const barStyle = rounded < 0
