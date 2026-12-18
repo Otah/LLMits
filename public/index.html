@@ -777,8 +777,8 @@ function severityToStatus(severity, percent) {
 function meterStatus(percent, expectedPercent, severity) {
   if (expectedPercent != null) {
     const ahead = Math.max(0, Math.min(100, percent)) - Math.max(0, Math.min(100, expectedPercent));
-    if (ahead >= 25) return 'critical';
-    if (ahead >= 10) return 'warning';
+    if (ahead >= 20) return 'critical';
+    if (ahead >= 5) return 'warning';
     return 'good';
   }
   return severityToStatus(severity, percent);
