@@ -1330,10 +1330,10 @@ function renderWeeklyPace(entries) {
   rowsEl.innerHTML = ranked.map((entry, index) => {
     const rounded = Math.round(entry.delta);
     const deltaText = rounded > 0 ? `+${rounded}%` : rounded === 0 ? '0%' : `${rounded}%`;
-    const cls = rounded < 0 ? 'under' : rounded >= 25 ? 'critical' : rounded >= 10 ? 'warning' : 'even';
+    const cls = rounded < 0 ? 'under' : rounded >= 20 ? 'critical' : rounded >= 5 ? 'warning' : 'even';
     const barColor = rounded < 0 ? 'var(--good)'
-      : rounded >= 25 ? 'var(--critical)'
-      : rounded >= 10 ? 'var(--warning)'
+      : rounded >= 20 ? 'var(--critical)'
+      : rounded >= 5 ? 'var(--warning)'
       : 'var(--text-muted)';
     const widthPct = Math.min(50, (Math.abs(entry.delta) / scale) * 50);
     const barStyle = rounded < 0
