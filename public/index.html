@@ -808,6 +808,20 @@
             </label>
           </div>
         </div>
+
+        <div class="pace-settings" role="group" aria-labelledby="pct-settings-label">
+          <span class="title-settings-label" id="pct-settings-label">Card percentage</span>
+          <div class="title-settings-options">
+            <label class="title-option">
+              <input type="radio" name="pct-display" value="used" checked>
+              Current usage
+            </label>
+            <label class="title-option">
+              <input type="radio" name="pct-display" value="diff">
+              Pace diff
+            </label>
+          </div>
+        </div>
       </details>
     </footer>
   </div>
@@ -1278,9 +1292,16 @@ function meterCard({ label, percent, resetsAt, sub, expectedPercent, note, value
   const hasPace = expectedPercent != null;
   const expPct = hasPace ? Math.max(0, Math.min(100, expectedPercent)) : 0;
   const detail = sub || fmtReset(resetsAt);
-  const percentage = `${pct.toFixed(0)}%`;
-  const badge = status === 'good' ? `<span class="usage-pct">${percentage}</span>`
-    : `<span class="usage-pct ${status}" role="img" aria-label="${percentage}, ${status}">${percentage}</span>`;
+  const usedText = `${pct.toFixed(0)}%`;
+  const roundedDiff = hasPace ? Math.round(pct - expPct) : null;
+  const diffText = roundedDiff == null ? usedText
+    : roundedDiff > 0 ? `+${roundedDiff}%`
+    : roundedDiff === 0 ? '0%' : `${roundedDiff}%`;
+  const shown = document.documentElement.dataset.pctDisplay === 'diff' ? diffText : usedText;
+  const dataAttrs = `data-used="${usedText}" data-diff="${diffText}"`;
+  const badge = status === 'good'
+    ? `<span class="usage-pct" ${dataAttrs}>${shown}</span>`
+    : `<span class="usage-pct ${status}" ${dataAttrs} role="img" aria-label="${shown}, ${status}">${shown}</span>`;
   return `
     <div class="card${wide ? ' card-wide' : ''}"${accent ? ` style="--accent:${accent}"` : ''}${cardAttrs(history)}>
       <div class="card-head">
@@ -1892,6 +1913,31 @@ paceDisplayInputs.forEach(input => {
     if (!input.checked) return;
     document.documentElement.dataset.paceDisplay = input.value;
     try { localStorage.setItem('pace-display', input.value); } catch (err) { /* Storage blocked. */ }
+  });
+});
+
+const pctDisplayInputs = document.querySelectorAll('input[name="pct-display"]');
+let pctDisplay = 'used';
+try {
+  if (localStorage.getItem('pct-display') === 'diff') pctDisplay = 'diff';
+} catch (err) { /* Storage blocked. */ }
+document.documentElement.dataset.pctDisplay = pctDisplay;
+function applyPctDisplay(mode) {
+  document.documentElement.dataset.pctDisplay = mode;
+  document.querySelectorAll('.usage-pct[data-used]').forEach((el) => {
+    const text = mode === 'diff' ? el.dataset.diff : el.dataset.used;
+    el.textContent = text;
+    if (el.hasAttribute('aria-label')) {
+      el.setAttribute('aria-label', el.getAttribute('aria-label').replace(/^[^,]+/, text));
+    }
+  });
+}
+pctDisplayInputs.forEach(input => {
+  input.checked = input.value === pctDisplay;
+  input.addEventListener('change', () => {
+    if (!input.checked) return;
+    applyPctDisplay(input.value);
+    try { localStorage.setItem('pct-display', input.value); } catch (err) { /* Storage blocked. */ }
   });
 });
 
