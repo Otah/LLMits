@@ -1,4 +1,4 @@
-const SHELL_CACHE = 'claude-stats-shell-v34';
+const SHELL_CACHE = 'claude-stats-shell-v35';
 const SHELL_ASSETS = [
   '/',
   '/manifest.webmanifest',
