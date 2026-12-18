@@ -729,7 +729,7 @@
     <section class="usage-section pace-summary hidden" id="weekly-pace-section" aria-label="Weekly pace priority">
       <div class="pace-head">
         <span class="pace-title">Use first</span>
-        <span class="pace-hint">7d pace · 5h now</span>
+        <span class="pace-hint">pace diff</span>
       </div>
       <div class="pace-cols" aria-hidden="true">
         <span></span><span></span><span></span><span>7d</span><span>5h</span>
@@ -1450,13 +1450,16 @@ function renderWeeklyPace(entries) {
       const pct5 = entry.sessionPercent != null ? Math.max(0, Math.min(100, entry.sessionPercent)) : null;
       const exp5 = entry.sessionExpected != null ? Math.max(0, Math.min(100, entry.sessionExpected)) : null;
       const delta5 = pct5 != null && exp5 != null ? pct5 - exp5 : null;
+      const delta = pct7 - exp7;
       const full = pct7 >= 100 || (pct5 != null && pct5 >= 100);
       const hot5h = pct5 != null && (pct5 >= 85 || (delta5 != null && delta5 >= 20));
-      const warm5h = !hot5h && pct5 != null && (pct5 >= 70 || (delta5 != null && delta5 >= 5));
+      const warm5h = !hot5h && pct5 != null && (delta5 != null ? delta5 >= 5 : pct5 >= 70);
+      const cool5h = !hot5h && !warm5h && pct5 != null && (delta5 != null ? delta5 <= -10 : pct5 <= 25);
       const tier = full ? 2 : (pct5 != null && pct5 >= 85) ? 1 : 0;
-      return { ...entry, pct7, exp7, pct5, delta: pct7 - exp7, full, hot5h, warm5h, tier };
+      const score = delta + 0.25 * (delta5 ?? 0);
+      return { ...entry, pct7, exp7, pct5, delta, delta5, score, full, hot5h, warm5h, cool5h, tier };
     })
-    .sort((a, b) => a.tier - b.tier || a.delta - b.delta || (a.pct5 ?? 0) - (b.pct5 ?? 0) || a.pct7 - b.pct7);
+    .sort((a, b) => a.tier - b.tier || a.score - b.score || a.delta - b.delta || (a.pct5 ?? 0) - (b.pct5 ?? 0) || a.pct7 - b.pct7);
 
   const scale = Math.max(50, ...ranked.map(e => Math.abs(e.delta)));
   rowsEl.innerHTML = ranked.map((entry, index) => {
@@ -1477,8 +1480,11 @@ function renderWeeklyPace(entries) {
     const pill5hCls = entry.pct5 == null ? ''
       : entry.hot5h ? ' hot'
       : entry.warm5h ? ' warm'
-      : entry.pct5 <= 25 ? ' cool' : '';
-    const pill5hText = entry.pct5 == null ? '—' : `${Math.round(entry.pct5)}%`;
+      : entry.cool5h ? ' cool' : '';
+    const rounded5 = entry.delta5 != null ? Math.round(entry.delta5) : null;
+    const pill5hText = entry.pct5 == null ? '—'
+      : rounded5 != null ? (rounded5 > 0 ? `+${rounded5}%` : rounded5 === 0 ? '0%' : `${rounded5}%`)
+      : `${Math.round(entry.pct5)}%`;
     const title = `${entry.name}: 7d ${Math.round(entry.pct7)}% vs ${Math.round(entry.exp7)}% expected`
       + (entry.pct5 != null ? `, 5h ${Math.round(entry.pct5)}%` : '');
     return `
