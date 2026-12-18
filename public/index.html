@@ -1127,7 +1127,7 @@ function compactCard({ label, note, history }) {
   `;
 }
 
-function meterCard({ label, percent, resetsAt, sub, expectedPercent, note, valueText, history, wide, accent }, status) {
+function meterCard({ label, percent, resetsAt, sub, expectedPercent, note, valueText, history, wide, accent, statusText }, status) {
   const pct = Math.max(0, Math.min(100, percent));
   const hasPace = expectedPercent != null;
   const expPct = hasPace ? Math.max(0, Math.min(100, expectedPercent)) : 0;
@@ -1137,11 +1137,15 @@ function meterCard({ label, percent, resetsAt, sub, expectedPercent, note, value
   const diffText = roundedDiff == null ? usedText
     : roundedDiff > 0 ? `+${roundedDiff}%`
     : roundedDiff === 0 ? '0%' : `${roundedDiff}%`;
-  const shown = document.documentElement.dataset.pctDisplay === 'diff' ? diffText : usedText;
-  const dataAttrs = `data-used="${usedText}" data-diff="${diffText}"`;
-  const badge = status === 'good'
+  const usedStatus = severityToStatus(statusText, pct);
+  const diffStatus = status;
+  const isDiff = document.documentElement.dataset.pctDisplay === 'diff';
+  const shown = isDiff ? diffText : usedText;
+  const activeStatus = isDiff ? diffStatus : usedStatus;
+  const dataAttrs = `data-used="${usedText}" data-diff="${diffText}" data-status-used="${usedStatus}" data-status-diff="${diffStatus}"`;
+  const badge = activeStatus === 'good'
     ? `<span class="usage-pct" ${dataAttrs}>${shown}</span>`
-    : `<span class="usage-pct ${status}" ${dataAttrs} role="img" aria-label="${shown}, ${status}">${shown}</span>`;
+    : `<span class="usage-pct ${activeStatus}" ${dataAttrs} role="img" aria-label="${shown}, ${activeStatus}">${shown}</span>`;
   return `
     <div class="card${wide ? ' card-wide' : ''}"${accent ? ` style="--accent:${accent}"` : ''}${cardAttrs(history)}>
       <div class="card-head">
@@ -1655,10 +1659,17 @@ document.documentElement.dataset.pctDisplay = pctDisplay;
 function applyPctDisplay(mode) {
   document.documentElement.dataset.pctDisplay = mode;
   document.querySelectorAll('.usage-pct[data-used]').forEach((el) => {
-    const text = mode === 'diff' ? el.dataset.diff : el.dataset.used;
+    const isDiff = mode === 'diff';
+    const text = isDiff ? el.dataset.diff : el.dataset.used;
+    const st = isDiff ? el.dataset.statusDiff : el.dataset.statusUsed;
     el.textContent = text;
-    if (el.hasAttribute('aria-label')) {
-      el.setAttribute('aria-label', el.getAttribute('aria-label').replace(/^[^,]+/, text));
+    el.className = st && st !== 'good' ? `usage-pct ${st}` : 'usage-pct';
+    if (st && st !== 'good') {
+      el.setAttribute('role', 'img');
+      el.setAttribute('aria-label', `${text}, ${st}`);
+    } else {
+      el.removeAttribute('role');
+      el.removeAttribute('aria-label');
     }
   });
 }

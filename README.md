@@ -30,9 +30,10 @@ sample data across different settings:
 - **Provider cards** — each row shows the window (`5h`, `7d`), inline reset
   countdown with local reset time, percentage used, and meter bar. Antigravity
   groups windows under each model pool.
-  The percentage turns green at 10+ percentage points behind even pace,
-  amber at 5+ points ahead, and red at 20+ (when no reset time is available,
-  high absolute usage still triggers a warning).
+  Open **Settings** to switch **Card percentage** between **Current usage**
+  (colored by absolute fullness: amber at 70%+, orange at 85%+, red at 95%+)
+  and **Pace diff** (colored by `actual − expected`: green at −10+ pts behind,
+  amber at +5+ pts ahead, red at +20+ pts ahead).
 - **Expected usage display** — shows where usage would be at an even pace.
   Open **Settings** below the provider cards to choose between a **Separate bar**
   below the meter (default) and a **Marker on usage bar** (vertical tick).
