@@ -1433,25 +1433,25 @@ async function setLogoFavicon(entry, renderId) {
     const ctx = c.getContext('2d');
     if (spec.lightBg) {
       ctx.beginPath();
-      ctx.arc(32, 32, 30, 0, 2 * Math.PI);
+      ctx.arc(32, 32, 31, 0, 2 * Math.PI);
       ctx.fillStyle = '#ffffff';
       ctx.fill();
       ctx.lineWidth = 1.5;
       ctx.strokeStyle = 'rgba(0, 0, 0, 0.14)';
       ctx.stroke();
-      ctx.drawImage(primaryImg, 10, 10, 44, 44);
+      ctx.drawImage(primaryImg, 7, 7, 50, 50);
     } else if (badgeImg) {
-      ctx.drawImage(primaryImg, 2, 2, 48, 48);
+      ctx.drawImage(primaryImg, 0, 0, 44, 44);
       ctx.beginPath();
-      ctx.arc(47, 47, 15, 0, 2 * Math.PI);
+      ctx.arc(43, 43, 21, 0, 2 * Math.PI);
       ctx.fillStyle = '#ffffff';
       ctx.fill();
       ctx.lineWidth = 1.5;
       ctx.strokeStyle = 'rgba(0, 0, 0, 0.14)';
       ctx.stroke();
-      ctx.drawImage(badgeImg, 36, 36, 22, 22);
+      ctx.drawImage(badgeImg, 25, 25, 36, 36);
     } else {
-      ctx.drawImage(primaryImg, 4, 4, 56, 56);
+      ctx.drawImage(primaryImg, 2, 2, 60, 60);
     }
     setFaviconHref(c.toDataURL('image/png'));
   } catch (err) {
