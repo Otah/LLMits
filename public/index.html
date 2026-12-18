@@ -696,6 +696,10 @@
     .page {
       padding: calc(10px + env(safe-area-inset-top)) calc(18px + env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) calc(18px + env(safe-area-inset-left));
     }
+    /* Clear the iOS status bar blur without leaving a large gap. */
+    @media (hover: none) and (pointer: coarse) {
+      .page { padding-top: calc(22px + env(safe-area-inset-top)); }
+    }
     .usage-section { padding: 12px 14px; margin-bottom: 10px; }
     .pace-summary { padding: 10px 14px; }
     .pace-cols, .pace-row { grid-template-columns: 20px 54px 1fr 38px 38px; gap: 5px; }
