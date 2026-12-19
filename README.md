@@ -27,20 +27,27 @@ sample data across different settings:
   (currently its 5-hour and 7-day windows).
 - **Antigravity limits** — quota windows and prompt credits reported by the
   local Antigravity CLI (`agy usage`) or a running Antigravity language server.
-- **Expected usage display** — shows where usage would be at an even pace
-  across each window. A footer switch chooses between a **Separate bar** below
-  the meter (default) and a **Marker on usage bar** (vertical tick); the choice
-  is remembered in `localStorage`.
-- **Usage history** — click (or focus and press `Enter`/`Space` on) a card to
-  open or close a chart of its current window, with an even-pace line where the
-  window and limit are known; hover or tap the chart to inspect individual
-  readings. Extra usage credits are charted as money (see
+- **Provider cards** — each row shows the window (`5h`, `7d`), inline reset
+  countdown with local reset time, percentage used, and meter bar. Antigravity
+  groups windows under each model pool.
+  Open **Settings** to switch **Card percentage** between **Current usage**
+  (colored by absolute fullness: amber at 70%+, orange at 85%+, red at 95%+)
+  and **Pace diff** (colored by `actual − expected`: green at −10+ pts behind,
+  amber at +5+ pts ahead, red at +20+ pts ahead).
+- **Expected usage display** — shows where usage would be at an even pace.
+  Open **Settings** below the provider cards to choose between a **Separate bar**
+  below the meter (default) and a **Marker on usage bar** (vertical tick).
+  The choice is remembered in `localStorage`.
+- **Usage history** — click anywhere on a row with a chart icon or focus it
+  and press `Enter` or `Space` to open or close the chart. The chart includes
+  an even-pace line when the window and limit are known. Hover or tap the chart
+  to inspect individual readings. Extra usage credits are charted as money (see
   [Usage history](#usage-history)).
 - **Free limit resets** — a line under each provider with the number of unused
   free resets and the soonest expiry; the dashboard never redeems them. Claude
   resets are opt-in (see [Free limit resets](#free-limit-resets)).
 - **Window title & dynamic tab** — by default the browser tab shows live usage
-  percentages and a severity-colored favicon. A footer switch lets you set a
+  percentages and a severity-colored favicon. In **Settings** you can set a
   custom tab title instead (remembered in `localStorage`; hidden in installed
   iOS PWAs).
 - **Provider filter** — open the dashboard with `?filter=claude`,
@@ -49,7 +56,7 @@ sample data across different settings:
 - **Provider order** — move providers up or down in Settings (default:
   Claude, Codex, Antigravity). The order applies to the sections and the tab
   title and is remembered in `localStorage`.
-- **Mobile-friendly & installable PWA** — compact layout on phones (≤ 600 px),
+- **Mobile-friendly & installable PWA** — stacked rows on phones (≤ 650 px),
   icon set, web manifest, and a service worker with an offline shell fallback.
 - **Push notifications** — optional browser notifications when a limit crosses
   70% / 90% / 100%, again when the window resets, and before a free reset
@@ -138,7 +145,7 @@ yourself if you run this somewhere less trusted.
 
 ## Push notifications
 
-Click **Enable notifications** in the footer to subscribe. The server then
+Click **Enable notifications** in **Settings** to subscribe. The server then
 notifies every subscriber when a metric crosses a threshold:
 
 | Threshold | Severity |
@@ -204,7 +211,10 @@ The providers only report current usage, so the server records it: every
 successful refresh appends a line to `usage-history.jsonl` next to `server.js`
 (git-ignored). Readings older than 32 days are dropped. Charts start empty, and
 time when the server couldn't fetch usage shows as a gap (short pauses can be
-too narrow to see on weekly and monthly charts). The Codex individual limit has
+too narrow to see on weekly and monthly charts). When a provider omits the
+reset time, the chart shows the most recent window of the same length
+(for example, the last five hours), without an even-pace line.
+The Codex individual limit has
 no reported window length, so its chart has no even-pace line and starts at the
 last drop in usage. If the history file can't be read at startup, it is left
 alone and history is kept in memory only; failed writes are logged.
