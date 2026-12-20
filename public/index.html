@@ -185,7 +185,7 @@
   .usage-section {
     margin-top: 0;
   }
-  .usage-section:not(.hidden) + .usage-section:not(.hidden) {
+  .usage-section:not(.hidden) ~ .usage-section:not(.hidden) {
     margin-top: 20px;
   }
   .provider-logo {
@@ -462,7 +462,7 @@
     @media (hover: none) and (pointer: coarse) {
       .page { padding-top: calc(36px + env(safe-area-inset-top)); }
     }
-    .usage-section:not(.hidden) + .usage-section:not(.hidden) { margin-top: 14px; }
+    .usage-section:not(.hidden) ~ .usage-section:not(.hidden) { margin-top: 14px; }
     .section-head { margin-bottom: 6px; gap: 8px; }
     h2 { font-size: 16px; }
     .updated { font-size: 12px; }
