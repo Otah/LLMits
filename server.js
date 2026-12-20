@@ -155,7 +155,29 @@ async function getAccessToken() {
 
 const app = express();
 app.use(express.json());
-app.use(express.static(path.join(__dirname, 'public')));
+const uiPath = path.join(__dirname, 'public', 'index.html');
+async function readUi() {
+  const html = await fs.promises.readFile(uiPath, 'utf8');
+  const version = crypto.createHash('sha256').update(html).digest('hex');
+  return { html, version };
+}
+app.get('/api/ui-version', async (req, res, next) => {
+  try {
+    const { version } = await readUi();
+    res.set('Cache-Control', 'no-store').json({ version });
+  } catch (err) { next(err); }
+});
+app.get(['/', '/index.html'], async (req, res, next) => {
+  try {
+    const { html, version } = await readUi();
+    res.set('Cache-Control', 'no-cache').type('html').send(html.replace('__UI_VERSION__', version));
+  } catch (err) { next(err); }
+});
+app.use(express.static(path.join(__dirname, 'public'), {
+  setHeaders(res, filePath) {
+    if (path.basename(filePath) === 'sw.js') res.setHeader('Cache-Control', 'no-cache');
+  },
+}));
 
 let cache = null; // { status, body, fetchedAt } — last successful (2xx) response
 let lastError = null; // { status, body, attemptedAt } — most recent failed upstream attempt
