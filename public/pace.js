@@ -28,4 +28,22 @@ function paceLeaders(models) {
   };
 }
 
-if (typeof module !== 'undefined') module.exports = { paceLeaders };
+function exhaustedWindow(model) {
+  const sFull = model?.session?.percent >= 100;
+  const wFull = model?.weekly?.percent >= 100;
+  if (!sFull && !wFull) return null;
+  const sReset = model.session?.resetsAt || null;
+  const wReset = model.weekly?.resetsAt || null;
+  if (sFull && !wFull) return { window: 'session', label: '5h', resetsAt: sReset };
+  if (wFull && !sFull) return { window: 'weekly', label: '7d', resetsAt: wReset };
+  const sMs = Date.parse(sReset);
+  const wMs = Date.parse(wReset);
+  const later = Number.isFinite(sMs) && Number.isFinite(wMs)
+    ? (wMs >= sMs ? wReset : sReset)
+    : Number.isFinite(wMs) ? wReset
+    : Number.isFinite(sMs) ? sReset
+    : null;
+  return { window: 'both', label: null, resetsAt: later };
+}
+
+if (typeof module !== 'undefined') module.exports = { paceLeaders, exhaustedWindow };

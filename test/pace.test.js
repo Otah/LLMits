@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { paceLeaders } = require('../public/pace');
+const { paceLeaders, exhaustedWindow } = require('../public/pace');
 
 const reading = (percent, expected) => ({ percent, expected });
 const claude = { session: reading(35, 91), weekly: reading(94, 95) };
@@ -49,4 +49,30 @@ test('select the smallest positive gap when every model is ahead of pace', () =>
   const result = paceLeaders([first, second]);
   assert.deepEqual(result.session, [second]);
   assert.deepEqual(result.weekly, [first]);
+});
+
+test('exhaustedWindow reports the blocking window and picks the later reset when both are full', () => {
+  const early = '2026-12-21T20:30:00Z';
+  const late = '2026-12-25T10:00:00Z';
+  assert.equal(exhaustedWindow({ session: { percent: 99, resetsAt: early }, weekly: { percent: 80, resetsAt: late } }), null);
+  assert.deepEqual(
+    exhaustedWindow({ session: { percent: 100, resetsAt: early }, weekly: { percent: 25, resetsAt: late } }),
+    { window: 'session', label: '5h', resetsAt: early },
+  );
+  assert.deepEqual(
+    exhaustedWindow({ session: { percent: 10, resetsAt: early }, weekly: { percent: 100, resetsAt: late } }),
+    { window: 'weekly', label: '7d', resetsAt: late },
+  );
+  assert.deepEqual(
+    exhaustedWindow({ session: { percent: 100, resetsAt: early }, weekly: { percent: 100, resetsAt: late } }),
+    { window: 'both', label: null, resetsAt: late },
+  );
+  assert.deepEqual(
+    exhaustedWindow({ session: { percent: 100, resetsAt: late }, weekly: { percent: 100, resetsAt: null } }),
+    { window: 'both', label: null, resetsAt: late },
+  );
+  assert.deepEqual(
+    exhaustedWindow({ session: { percent: 100 }, weekly: { percent: 0 } }),
+    { window: 'session', label: '5h', resetsAt: null },
+  );
 });

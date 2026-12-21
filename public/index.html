@@ -37,6 +37,7 @@
     --page:            #f2f2f6;
     --surface-1:       #ffffff;
     --surface-2:       #f6f6f9;
+    --surface-dim:     #f7f7fa;
     --text-primary:    #161618;
     --text-secondary:  #47474c;
     --text-muted:      #68686f;
@@ -58,7 +59,8 @@
     --good:            #0ca30c;
     --warning:         #fab219;
     --serious:         #ec835a;
-    --critical:        #d03b3b;
+    --critical:        #c82b39;
+    --crit-pill:       rgba(200,43,57,0.11);
     --use-now:         #096c47;
     --use-now-bg:      rgba(9,108,71,0.06);
     --use-now-border:  rgba(9,108,71,0.24);
@@ -69,6 +71,7 @@
     --page:            #0b0b0b;
     --surface-1:       #1b1b1c;
     --surface-2:       #242427;
+    --surface-dim:     #151517;
     --text-primary:    #f6f6f6;
     --text-secondary:  #c6c6c8;
     --text-muted:      #99999e;
@@ -90,7 +93,8 @@
     --good:            #0ca30c;
     --warning:         #fab219;
     --serious:         #ec835a;
-    --critical:        #e66767;
+    --critical:        #ff7a84;
+    --crit-pill:       rgba(230,103,103,0.16);
     --use-now:         #70dfb0;
     --use-now-bg:      rgba(112,223,176,0.08);
     --use-now-border:  rgba(112,223,176,0.26);
@@ -589,6 +593,53 @@
     background: linear-gradient(var(--use-now-bg) 0 0), var(--surface-1);
     box-shadow: inset 0 0 0 1px var(--use-now-border);
   }
+  .usage-section.exhausted {
+    background: var(--surface-dim);
+    box-shadow: inset 0 0 0 1px var(--border);
+  }
+  .limit-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11.5px;
+    font-weight: 650;
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: var(--crit-pill);
+    color: var(--critical);
+    white-space: nowrap;
+  }
+  .limit-pill .dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+    flex: none;
+  }
+  .exhausted h2 img,
+  .exhausted .pool-heading img {
+    filter: grayscale(1);
+    opacity: 0.55;
+  }
+  :root[data-theme="dark"] .exhausted .provider-logo-codex {
+    filter: invert(1) opacity(0.55);
+  }
+  .exhausted .meter-fill {
+    background: var(--text-muted);
+    opacity: 0.55;
+  }
+  .exhausted .card:not(.is-full) .card-head,
+  .exhausted .card:not(.is-full) .meter-bar,
+  .exhausted .card:not(.is-full) .meter-pace-track,
+  .exhausted .card.is-full .label,
+  .exhausted .card.is-full .pace-diff,
+  .exhausted .card.is-full .meter-pace-track {
+    opacity: 0.52;
+  }
+  .exhausted .card.is-full .reset-inline {
+    color: var(--text-primary);
+    font-weight: 550;
+  }
   .provider-logo {
     width: 20px;
     height: 20px;
@@ -671,7 +722,13 @@
     border-color: var(--use-now-border);
     border-radius: 14px;
   }
-  .pool-group.best + .pool-group {
+  .pool-group.exhausted {
+    background: var(--surface-dim);
+    border-color: var(--border);
+    border-radius: 14px;
+  }
+  .pool-group.best + .pool-group,
+  .pool-group.exhausted + .pool-group {
     border-top-color: transparent;
   }
   .model-group-head {
@@ -1054,6 +1111,7 @@
         <div class="section-head">
           <h2><img class="provider-logo" src="/logos/claude.svg" alt="" width="20" height="20">Claude</h2>
           <span class="best-label"></span>
+          <span class="limit-pill hidden"></span>
         </div>
         <div class="updated"></div>
         <div class="resets hidden" id="claude-resets"></div>
@@ -1064,6 +1122,7 @@
         <div class="section-head">
           <h2><img class="provider-logo provider-logo-codex" src="/logos/codex.svg" alt="" width="20" height="20">Codex</h2>
           <span class="best-label"></span>
+          <span class="limit-pill hidden"></span>
         </div>
         <div class="updated"></div>
         <div class="resets hidden" id="codex-resets"></div>
@@ -1733,7 +1792,7 @@ function meterCard({ label, percent, resetsAt, sub, expectedPercent, note, value
   if (usedStatus !== 'good') usageClasses.push(usedStatus);
   if (pct >= 100) usageClasses.push('full');
   return `
-    <div class="card${wide ? ' card-wide' : ''}"${windowName ? ` data-window="${windowName}"` : ''}${accent ? ` style="--accent:${accent}"` : ''}${cardAttrs(history)}>
+    <div class="card${wide ? ' card-wide' : ''}${windowName && pct >= 100 ? ' is-full' : ''}"${windowName ? ` data-window="${windowName}"` : ''}${accent ? ` style="--accent:${accent}"` : ''}${cardAttrs(history)}>
       <div class="card-head">
         <div class="card-title">
           <span class="label">${label}</span>
@@ -1976,6 +2035,32 @@ function applyHighlights() {
   }
 }
 
+function fmtExhaustedPill(info) {
+  const prefix = info.label ? `${info.label} limit reached` : 'Limit reached';
+  if (!info.resetsAt) return `<span class="dot" aria-hidden="true"></span>${prefix}`;
+  const ms = Date.parse(info.resetsAt) - Date.now();
+  if (!Number.isFinite(ms)) return `<span class="dot" aria-hidden="true"></span>${prefix}`;
+  const when = ms <= 0 ? 'resetting now' : `resets ${fmtResetsAt(info.resetsAt)} (${fmtDuration(ms)})`;
+  return `<span class="dot" aria-hidden="true"></span>${prefix} · ${when}`;
+}
+
+function applyExhaustedStates(models) {
+  const byKey = new Map(models.map(m => [m.key, m]));
+  for (const panel of document.querySelectorAll('[data-model]')) {
+    const info = exhaustedWindow(byKey.get(panel.dataset.model));
+    panel.classList.toggle('exhausted', Boolean(info));
+    const pill = panel.querySelector('.limit-pill');
+    if (!pill) continue;
+    if (info) {
+      pill.innerHTML = fmtExhaustedPill(info);
+      pill.classList.remove('hidden');
+    } else {
+      pill.innerHTML = '';
+      pill.classList.add('hidden');
+    }
+  }
+}
+
 try {
   const saved = localStorage.getItem('highlight');
   if (Object.hasOwn(highlightDescriptions, saved)) highlight = saved;
@@ -2014,6 +2099,7 @@ async function refresh() {
   // drive the favicon — a depleted cap you can't reset shouldn't nag all month.
   const meters = [];
   const activeModels = [];
+  const renderedModels = [];
   const fetchedTimes = [];
 
   function showProvider(section, response, entries) {
@@ -2023,6 +2109,7 @@ async function refresh() {
     section.querySelector('.updated').textContent = stale ? `Cached ${time} — temporarily unavailable` : '';
     section.querySelector('.section-head').title = stale ? '' : `Updated ${time}`;
     section.classList.remove('hidden');
+    renderedModels.push(...entries);
     if (!stale) {
       activeModels.push(...entries);
       fetchedTimes.push(fetched.getTime());
@@ -2036,7 +2123,7 @@ async function refresh() {
     meters.push({ provider, tag: opts.tag, percent: p, status, dot: opts.dot !== false });
     if (model && opts.windowName && !model[opts.windowName]) {
       const expected = Date.parse(opts.resetsAt) > Date.now() ? opts.expectedPercent : null;
-      model[opts.windowName] = { percent: p, expected };
+      model[opts.windowName] = { percent: p, expected, resetsAt: opts.resetsAt || null };
     }
     return meterCard(opts);
   }
@@ -2267,6 +2354,7 @@ async function refresh() {
             <div class="model-group-head">
               <span class="pool-heading">${poolHeading(name)}</span>
               <span class="best-label"></span>
+              <span class="limit-pill hidden"></span>
             </div>
             <div class="cards">
               ${items.map(item => renderModel(item, pool)).join('')}
@@ -2306,6 +2394,7 @@ async function refresh() {
   leaders = paceLeaders(activeModels);
   latestTopEntry = leaders.combined;
   applyHighlights();
+  applyExhaustedStates(renderedModels);
   document.querySelector('.pace-footer').classList.toggle('hidden', !visibleSections);
   document.getElementById('last-updated').textContent = fetchedTimes.length
     ? 'Updated ' + new Date(Math.min(...fetchedTimes)).toLocaleTimeString('en-GB') : '';
