@@ -325,10 +325,8 @@
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
-  .pace-delta.under { color: var(--good); }
-  .pace-delta.even { color: var(--text-muted); }
-  .pace-delta.warning { color: var(--warning); }
-  .pace-delta.critical { color: var(--critical); }
+  .pace-delta { color: hsl(var(--pace-h) 85% 32%); }
+  :root[data-theme="dark"] .pace-delta { color: hsl(var(--pace-h) 85% 62%); }
   .pace-5h {
     font-size: 11px;
     font-weight: 600;
@@ -1613,11 +1611,8 @@ function renderWeeklyPace(entries) {
   rowsEl.innerHTML = ranked.map((entry, index) => {
     const rounded = Math.round(entry.delta);
     const deltaText = rounded > 0 ? `+${rounded}%` : rounded === 0 ? '0%' : `${rounded}%`;
-    const cls = rounded < 0 ? 'under' : rounded >= 20 ? 'critical' : rounded >= 5 ? 'warning' : 'even';
-    const barColor = rounded < 0 ? 'var(--good)'
-      : rounded >= 20 ? 'var(--critical)'
-      : rounded >= 5 ? 'var(--warning)'
-      : 'var(--text-muted)';
+    const grad = paceGradient(entry.delta);
+    const barColor = `hsl(var(--pace-h) 75% 45% / max(0.45, var(--pace-a)))`;
     const widthPct = Math.min(50, (Math.abs(entry.delta) / scale) * 50);
     const barStyle = rounded < 0
       ? `right:50%;width:${widthPct.toFixed(1)}%;background:${barColor}${entry.tier === 1 ? ';opacity:0.6' : ''}`
@@ -1641,11 +1636,11 @@ function renderWeeklyPace(entries) {
         <span class="pace-name" title="${escapeHtml(title)}" aria-label="${escapeHtml(entry.name)}">
           ${paceLogosHtml(entry)}
         </span>
-        <div class="pace-track">
+        <div class="pace-track" style="${grad.style}">
           ${barStyle ? `<div class="pace-bar" style="${barStyle}"></div>` : ''}
           <div class="pace-zero"></div>
         </div>
-        <span class="pace-delta ${cls}">${deltaText}</span>
+        <span class="pace-delta" style="${grad.style}">${deltaText}</span>
         <span class="pace-5h${pill5hCls}" aria-label="5h ${pill5hText}">${pill5hText}</span>
       </div>`;
   }).join('');
