@@ -1,6 +1,7 @@
-const SHELL_CACHE = 'claude-stats-shell-v33';
+const SHELL_CACHE = 'claude-stats-shell-v52';
 const SHELL_ASSETS = [
   '/',
+  '/pace.js',
   '/manifest.webmanifest',
   '/icons/icon.svg',
   '/icons/icon-192.png',
@@ -8,6 +9,7 @@ const SHELL_ASSETS = [
   '/logos/claude.svg',
   '/logos/codex.svg',
   '/logos/antigravity.svg',
+  '/logos/gemini.svg',
 ];
 
 self.addEventListener('install', (event) => {
