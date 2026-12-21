@@ -406,6 +406,64 @@
     border-radius: 5px;
     font-weight: 700;
   }
+  .hl-preview {
+    margin-top: 10px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    transition: background 0.15s, border-color 0.15s;
+  }
+  .hl-preview.best {
+    background: var(--use-now-bg);
+    border-color: var(--use-now-border);
+  }
+  .hl-preview-head {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12.5px;
+    font-weight: 600;
+    margin-bottom: 8px;
+  }
+  .hl-preview-head img {
+    width: 15px;
+    height: 15px;
+  }
+  .hl-preview-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+  .hl-cell {
+    padding: 6px 8px;
+    margin: -6px -8px;
+    border-radius: 9px;
+    border: 1px solid transparent;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  .hl-cell.best {
+    background: var(--use-now-bg);
+    border-color: var(--use-now-border);
+  }
+  .hl-cell-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    font-size: 12px;
+    margin-bottom: 6px;
+  }
+  .hl-cell-head .ex-nums { font-size: 12px; }
+  .hl-cell.best .ex-diff,
+  .hl-preview.best .ex-diff {
+    background: var(--use-now-pill);
+    color: var(--use-now);
+    padding: 1px 5px;
+    margin-block: -1px;
+    border-radius: 5px;
+    font-weight: 700;
+  }
   .tab-preview {
     background: var(--tab-strip);
     border-radius: 10px;
@@ -1100,6 +1158,29 @@
                 <label class="seg-opt"><input class="sr-only" type="radio" name="highlight" value="7d">7d</label>
                 <label class="seg-opt"><input class="sr-only" type="radio" name="highlight" value="combined">Combined</label>
                 <label class="seg-opt"><input class="sr-only" type="radio" name="highlight" value="off">Off</label>
+              </div>
+              <div class="hl-preview" id="hl-preview" aria-hidden="true">
+                <div class="hl-preview-head">
+                  <img src="/logos/claude.svg" alt="" width="15" height="15">
+                  <span>Claude</span>
+                  <span class="best-label" id="hl-preview-label"></span>
+                </div>
+                <div class="hl-preview-grid">
+                  <div class="hl-cell" id="hl-preview-5h">
+                    <div class="hl-cell-head">
+                      <span>5h</span>
+                      <span class="ex-nums"><span class="ex-pct">18%</span><span class="ex-diff">−34%</span></span>
+                    </div>
+                    <div class="mini-track"><div class="mini-fill" style="width:18%"></div></div>
+                  </div>
+                  <div class="hl-cell" id="hl-preview-7d">
+                    <div class="hl-cell-head">
+                      <span>7d</span>
+                      <span class="ex-nums"><span class="ex-pct">46%</span><span class="ex-diff">−12%</span></span>
+                    </div>
+                    <div class="mini-track"><div class="mini-fill" style="width:46%"></div></div>
+                  </div>
+                </div>
               </div>
               <p id="highlight-description" class="setting-description" aria-live="polite"></p>
             </div>
@@ -1869,6 +1950,17 @@ let leaders = paceLeaders([]);
 
 function applyHighlights() {
   document.getElementById('highlight-description').textContent = highlightDescriptions[highlight];
+  const hlPreview = document.getElementById('hl-preview');
+  if (hlPreview) {
+    const pvSession = highlight === 'both' || highlight === '5h';
+    const pvWeekly = highlight === '7d';
+    const pvCombined = highlight === 'combined';
+    hlPreview.classList.toggle('best', pvCombined);
+    document.getElementById('hl-preview-5h').classList.toggle('best', pvSession);
+    document.getElementById('hl-preview-7d').classList.toggle('best', pvWeekly);
+    document.getElementById('hl-preview-label').textContent = pvCombined ? 'Use now · −20.5'
+      : pvSession ? 'Best 5h' : pvWeekly ? 'Best 7d' : '';
+  }
   for (const panel of document.querySelectorAll('[data-model]')) {
     const matches = model => model.key === panel.dataset.model;
     const session = (highlight === 'both' || highlight === '5h') && leaders.session.some(matches);
