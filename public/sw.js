@@ -1,6 +1,7 @@
-const SHELL_CACHE = 'claude-stats-shell-v48';
+const SHELL_CACHE = 'claude-stats-shell-v49';
 const SHELL_ASSETS = [
   '/',
+  '/pace.js',
   '/manifest.webmanifest',
   '/icons/icon.svg',
   '/icons/icon-192.png',
