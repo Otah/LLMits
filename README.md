@@ -39,7 +39,8 @@ limit resets, and sample data across different settings:
   highlights. The comparison uses unrounded values and highlights exact ties.
   **Combined** picks the lowest weekly gap plus a quarter of the 5-hour gap
   (zero if unavailable). It ranks models at 85% or more of their 5-hour
-  limit last. Cached readings and models at either limit are excluded. Choose
+  limit last. Cached readings and models at either limit are excluded.
+  The optional **Best combined model** favicon uses this same score. Choose
   **Settings → Card color** to color either **Usage** (70% amber, 85% orange,
   95% red) or **Pace** (green-to-red scale), or leave numbers neutral (**Off**).
 - **Usage history** — click anywhere on a row with a chart icon or focus it
