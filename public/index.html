@@ -617,13 +617,16 @@
     background: currentColor;
     flex: none;
   }
+  .exhausted h2,
+  .exhausted .pool-heading {
+    opacity: 0.55;
+  }
   .exhausted h2 img,
   .exhausted .pool-heading img {
     filter: grayscale(1);
-    opacity: 0.55;
   }
   :root[data-theme="dark"] .exhausted .provider-logo-codex {
-    filter: invert(1) opacity(0.55);
+    filter: invert(1);
   }
   .exhausted .meter-fill {
     background: var(--text-muted);
