@@ -481,6 +481,21 @@
     background: rgba(250, 178, 25, 0.16);
     color: #fab219;
   }
+  .usage-pct.pace {
+    padding: 2px 8px;
+    margin-block: -2px;
+    border-radius: 7px;
+    font-weight: 700;
+    background: hsl(var(--pace-h) 75% 42% / var(--pace-a));
+    color: hsl(var(--pace-h) 90% 28%);
+  }
+  :root[data-theme="dark"] .usage-pct.pace {
+    color: hsl(var(--pace-h) 90% 68%);
+  }
+  .usage-pct.pace.strong,
+  :root[data-theme="dark"] .usage-pct.pace.strong {
+    color: #fff;
+  }
   .usage-pct.serious {
     color: #211504;
     background: #ff914c;
@@ -881,6 +896,14 @@ function meterStatus(percent, expectedPercent, severity) {
     return 'good';
   }
   return severityToStatus(severity, percent);
+}
+
+// Gradual pace-diff tint: green deepens below pace, yellow -> orange -> red above it.
+function paceGradient(diff) {
+  const hue = diff <= 0 ? 145 : Math.max(0, 50 - diff * 2);
+  const t = diff <= 0 ? Math.min(1, -diff / 30) : Math.min(1, diff / 25);
+  const alpha = 0.1 + 0.8 * t;
+  return { style: `--pace-h:${hue.toFixed(0)};--pace-a:${alpha.toFixed(2)}`, strong: alpha >= 0.55 };
 }
 
 function fmtDuration(ms) {
@@ -1330,10 +1353,14 @@ function meterCard({ label, percent, resetsAt, sub, expectedPercent, note, value
   const isDiff = document.documentElement.dataset.pctDisplay === 'diff';
   const shown = isDiff ? diffText : usedText;
   const activeStatus = isDiff ? diffStatus : usedStatus;
-  const dataAttrs = `data-used="${usedText}" data-diff="${diffText}" data-status-used="${usedStatus}" data-status-diff="${diffStatus}"`;
-  const badge = activeStatus === 'good'
-    ? `<span class="usage-pct" ${dataAttrs}>${shown}</span>`
-    : `<span class="usage-pct ${activeStatus}" ${dataAttrs} role="img" aria-label="${shown}, ${activeStatus}">${shown}</span>`;
+  const grad = hasPace ? paceGradient(pct - expPct) : null;
+  const dataAttrs = `data-used="${usedText}" data-diff="${diffText}" data-status-used="${usedStatus}" data-status-diff="${diffStatus}"`
+    + (grad ? ` data-pace-style="${grad.style}" data-pace-strong="${grad.strong ? 1 : 0}"` : '');
+  const useGrad = isDiff && grad;
+  const cls = useGrad ? `usage-pct pace${grad.strong ? ' strong' : ''}`
+    : activeStatus === 'good' ? 'usage-pct' : `usage-pct ${activeStatus}`;
+  const aria = activeStatus === 'good' ? '' : ` role="img" aria-label="${shown}, ${activeStatus}"`;
+  const badge = `<span class="${cls}"${useGrad ? ` style="${grad.style}"` : ''} ${dataAttrs}${aria}>${shown}</span>`;
   return `
     <div class="card${wide ? ' card-wide' : ''}"${accent ? ` style="--accent:${accent}"` : ''}${cardAttrs(history)}>
       <div class="card-head">
@@ -2118,7 +2145,13 @@ function applyPctDisplay(mode) {
     const text = isDiff ? el.dataset.diff : el.dataset.used;
     const st = isDiff ? el.dataset.statusDiff : el.dataset.statusUsed;
     el.textContent = text;
-    el.className = st && st !== 'good' ? `usage-pct ${st}` : 'usage-pct';
+    if (isDiff && el.dataset.paceStyle) {
+      el.className = `usage-pct pace${el.dataset.paceStrong === '1' ? ' strong' : ''}`;
+      el.setAttribute('style', el.dataset.paceStyle);
+    } else {
+      el.className = st && st !== 'good' ? `usage-pct ${st}` : 'usage-pct';
+      el.removeAttribute('style');
+    }
     if (st && st !== 'good') {
       el.setAttribute('role', 'img');
       el.setAttribute('aria-label', `${text}, ${st}`);
