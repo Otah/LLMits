@@ -32,14 +32,16 @@ Earlier dashboard layout with sample data, free limit resets, and usage history
   usage is below pace. Choose **Settings → Expected usage display** to show
   expected usage as a **Separate bar** (default) or a **Marker on usage bar**.
   A reset countdown appears when space allows.
-- **Pace highlights** — choose **Settings → Highlight**. **Both** (default)
-  highlights the lowest pace difference separately for each window. Choose
-  **5h** or **7d** to highlight just one window, or **Off** to disable highlights.
-  The comparison uses unrounded values and highlights exact ties.
+- **Pace highlights & card color** — choose **Settings → Highlight**. **Both**
+  (default) highlights the lowest pace difference separately for each window.
+  Choose **5h** or **7d** to highlight just one window, or **Off** to disable
+  highlights. The comparison uses unrounded values and highlights exact ties.
   **Combined** picks the lowest weekly gap plus a quarter of the 5-hour gap
   (zero if unavailable). It ranks models at 85% or more of their 5-hour
   limit last. Cached readings and models at either limit are excluded.
-  The optional **Best combined model** favicon uses this same score.
+  The optional **Best combined model** favicon uses this same score. Choose
+  **Settings → Card color** to color either **Usage** (70% amber, 85% orange,
+  95% red) or **Pace** (green-to-red scale), or leave numbers neutral (**Off**).
 - **Usage history** — click anywhere on a row with a chart icon or focus it
   and press `Enter` or `Space` to open or close the chart. The chart includes
   an even-pace line when the window and limit are known. Hover or tap the chart

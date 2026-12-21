@@ -247,11 +247,11 @@
     font-size: 16px;
     font-weight: 500;
   }
-  .updated, .resets, .pace-footer, #highlight-description {
+  .updated, .resets, .pace-footer, .setting-description {
     font-size: 13px;
     color: var(--text-muted);
   }
-  .pace-footer, #highlight-description { font-size: 12px; }
+  .pace-footer, .setting-description { font-size: 12px; }
   .pace-footer {
     display: flex;
     align-items: center;
@@ -265,7 +265,7 @@
     margin: -6px 0 16px;
     color: var(--text-secondary);
   }
-  #highlight-description { margin: 8px 0 0; line-height: 1.5; }
+  .setting-description { margin: 8px 0 0; line-height: 1.5; }
   .best-label {
     color: var(--use-now);
     font-size: 12px;
@@ -383,13 +383,37 @@
   }
   .usage-pct { font-weight: 600; font-size: 15px; }
   .usage-pct.full { color: var(--critical); }
+  :root[data-number-color="usage"] .usage-pct.warning,
+  :root[data-number-color="usage"] .usage-pct.serious,
+  :root[data-number-color="usage"] .usage-pct.critical {
+    padding: 1px 7px;
+    margin-block: -1px;
+    border-radius: 6px;
+    font-weight: 700;
+  }
+  :root[data-number-color="usage"] .usage-pct.warning {
+    background: rgba(250, 178, 25, 0.2);
+    color: #9a6500;
+  }
+  :root[data-theme="dark"][data-number-color="usage"] .usage-pct.warning {
+    background: rgba(250, 178, 25, 0.16);
+    color: #fab219;
+  }
+  :root[data-number-color="usage"] .usage-pct.serious {
+    background: #ff914c;
+    color: #211504;
+  }
+  :root[data-number-color="usage"] .usage-pct.critical {
+    background: #c82b39;
+    color: #fff;
+  }
   .pace-diff {
     color: var(--text-muted);
     font-size: 13.5px;
     min-width: 40px;
     text-align: right;
   }
-  .best .pace-diff {
+  :root:not([data-number-color="pace"]) .best .pace-diff {
     color: var(--use-now);
     background: var(--use-now-pill);
     font-weight: 700;
@@ -397,6 +421,23 @@
     margin-block: -1px;
     border-radius: 6px;
     min-width: 0;
+  }
+  :root[data-number-color="pace"] .pace-diff {
+    padding: 1px 6px;
+    margin-block: -1px;
+    border-radius: 6px;
+    font-weight: 700;
+    background: hsl(var(--pace-h) 75% 42% / var(--pace-a));
+    color: hsl(var(--pace-h) 90% 28%);
+    min-width: 44px;
+    text-align: center;
+  }
+  :root[data-theme="dark"][data-number-color="pace"] .pace-diff {
+    color: hsl(var(--pace-h) 90% 68%);
+  }
+  :root[data-number-color="pace"] .pace-diff.strong,
+  :root[data-theme="dark"][data-number-color="pace"] .pace-diff.strong {
+    color: #fff;
   }
   .card.best {
     background: var(--use-now-bg);
@@ -699,7 +740,16 @@
             <label class="title-option"><input type="radio" name="highlight" value="combined"> Combined</label>
             <label class="title-option"><input type="radio" name="highlight" value="off"> Off</label>
           </div>
-          <p id="highlight-description" aria-live="polite"></p>
+          <p id="highlight-description" class="setting-description" aria-live="polite"></p>
+        </div>
+        <div class="settings-section" role="group" aria-labelledby="number-color-label" aria-describedby="number-color-description">
+          <span class="title-settings-label" id="number-color-label">Card color</span>
+          <div class="title-settings-options">
+            <label class="title-option"><input type="radio" name="number-color" value="off" checked> Off</label>
+            <label class="title-option"><input type="radio" name="number-color" value="usage"> Usage</label>
+            <label class="title-option"><input type="radio" name="number-color" value="pace"> Pace</label>
+          </div>
+          <p id="number-color-description" class="setting-description" aria-live="polite"></p>
         </div>
         <div class="settings-section" role="group" aria-labelledby="pace-settings-label">
           <span class="title-settings-label" id="pace-settings-label">Expected usage display</span>
@@ -1205,12 +1255,20 @@ function compactCard({ label, note, history }) {
   `;
 }
 
+function paceGradient(diff) {
+  const hue = diff <= 0 ? 145 : Math.max(0, 50 - diff * 2);
+  const t = diff <= 0 ? Math.min(1, -diff / 30) : Math.min(1, diff / 25);
+  const alpha = 0.1 + 0.8 * t;
+  return { style: `--pace-h:${hue.toFixed(0)};--pace-a:${alpha.toFixed(2)}`, strong: alpha >= 0.55 };
+}
+
 function paceDifference(diff) {
   const points = Math.round(diff);
   const text = points > 0 ? `+${points}%` : points < 0 ? `−${-points}%` : '0%';
   const label = points === 0 ? 'On pace'
     : `${Math.abs(points)} percentage points ${points < 0 ? 'under' : 'over'} pace`;
-  return `<span class="pace-diff" role="img" aria-label="${label}" title="${label}">${text}</span>`;
+  const grad = paceGradient(diff);
+  return `<span class="pace-diff${grad.strong ? ' strong' : ''}" style="${grad.style}" role="img" aria-label="${label}" title="${label}">${text}</span>`;
 }
 
 function meterCard({ label, percent, resetsAt, sub, expectedPercent, note, valueText, history, windowName, wide, accent }) {
@@ -1218,6 +1276,10 @@ function meterCard({ label, percent, resetsAt, sub, expectedPercent, note, value
   const hasPace = expectedPercent != null;
   const expPct = hasPace ? Math.max(0, Math.min(100, expectedPercent)) : 0;
   const detail = sub || fmtReset(resetsAt);
+  const usedStatus = percentToStatus(pct);
+  const usageClasses = ['usage-pct'];
+  if (usedStatus !== 'good') usageClasses.push(usedStatus);
+  if (pct >= 100) usageClasses.push('full');
   return `
     <div class="card${wide ? ' card-wide' : ''}"${windowName ? ` data-window="${windowName}"` : ''}${accent ? ` style="--accent:${accent}"` : ''}${cardAttrs(history)}>
       <div class="card-head">
@@ -1227,7 +1289,7 @@ function meterCard({ label, percent, resetsAt, sub, expectedPercent, note, value
         </div>
         <div class="card-right">
           ${historyToggle(history)}
-          <span class="usage-pct${pct >= 100 ? ' full' : ''}">${pct.toFixed(0)}%</span>
+          <span class="${usageClasses.join(' ')}">${pct.toFixed(0)}%</span>
           ${hasPace ? paceDifference(pct - expPct) : ''}
         </div>
       </div>
@@ -1922,6 +1984,32 @@ paceDisplayInputs.forEach(input => {
     if (!input.checked) return;
     document.documentElement.dataset.paceDisplay = input.value;
     try { localStorage.setItem('pace-display', input.value); } catch (err) { /* Storage blocked. */ }
+  });
+});
+
+const numberColorDescriptions = {
+  off: 'Numbers stay neutral (100% in red, highlighted winner in green).',
+  usage: 'Colors usage percentage by level (70% amber, 85% orange, 95% red).',
+  pace: 'Colors pace difference on a green-to-red scale.',
+};
+const numberColorInputs = document.querySelectorAll('input[name="number-color"]');
+let numberColor = 'off';
+try {
+  const saved = localStorage.getItem('number-color');
+  if (Object.hasOwn(numberColorDescriptions, saved)) numberColor = saved;
+} catch (err) { /* Storage blocked. */ }
+function applyNumberColor(mode) {
+  document.documentElement.dataset.numberColor = mode;
+  document.getElementById('number-color-description').textContent = numberColorDescriptions[mode];
+}
+applyNumberColor(numberColor);
+numberColorInputs.forEach(input => {
+  input.checked = input.value === numberColor;
+  input.addEventListener('change', () => {
+    if (!input.checked) return;
+    numberColor = input.value;
+    applyNumberColor(numberColor);
+    try { localStorage.setItem('number-color', numberColor); } catch (err) { /* Storage blocked. */ }
   });
 });
 
