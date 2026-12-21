@@ -52,6 +52,8 @@
     --warning:         #fab219;
     --serious:         #ec835a;
     --critical:        #d03b3b;
+    --use-now:         #0b8a0b;
+    --use-now-bg:      rgba(12,163,12,0.08);
   }
   :root[data-theme="dark"] {
     color-scheme: dark;
@@ -73,6 +75,8 @@
     --warning:         #fab219;
     --serious:         #ec835a;
     --critical:        #e66767;
+    --use-now:         #3fc43f;
+    --use-now-bg:      rgba(12,163,12,0.12);
   }
 
   * { box-sizing: border-box; }
@@ -212,78 +216,11 @@
     border-radius: 24px;
     background: var(--surface-1);
   }
-  .pace-summary {
-    padding: 14px 20px;
-  }
-  .pace-head {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 8px;
-    margin-bottom: 6px;
-  }
-  .pace-title {
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-    color: var(--text-muted);
-  }
-  .pace-hint {
-    font-size: 11px;
-    color: var(--text-muted);
-  }
-  .pace-cols, .pace-row {
-    display: grid;
-    grid-template-columns: 22px 58px 1fr 44px 44px;
-    align-items: center;
-    gap: 6px 8px;
-  }
-  .pace-cols {
-    font-size: 10px;
-    font-weight: 600;
-    color: var(--text-muted);
-    margin-bottom: 2px;
-  }
-  .pace-cols span:nth-child(4) { text-align: right; }
-  .pace-cols span:nth-child(5) { text-align: center; }
-  .pace-row {
-    padding: 5px 0;
-    font-size: 13px;
-  }
-  .pace-row + .pace-row {
-    border-top: 1px solid var(--border);
-  }
-  .pace-row.blocked {
-    opacity: 0.55;
-  }
-  .pace-rank {
-    font-size: 11.5px;
-    font-weight: 700;
-    color: var(--text-muted);
-    font-variant-numeric: tabular-nums;
-  }
-  .pace-rank.top { color: var(--good); }
-  .pace-name {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    min-width: 0;
-  }
-  .pace-logo {
-    width: 16px;
-    height: 16px;
-    flex: none;
-  }
   .pool-logo {
     width: 14px;
     height: 14px;
     flex: none;
     filter: grayscale(1) opacity(0.5);
-  }
-  .pace-name .pool-logo {
-    width: 12px;
-    height: 12px;
   }
   :root[data-theme="dark"] .pool-logo-mono {
     filter: invert(1) opacity(0.5);
@@ -295,74 +232,6 @@
     display: inline-flex;
     align-items: center;
     gap: 5px;
-  }
-  .pace-track {
-    position: relative;
-    height: 7px;
-    border-radius: 4px;
-    background: var(--track);
-  }
-  .pace-zero {
-    position: absolute;
-    left: 50%;
-    top: -2px;
-    bottom: -2px;
-    width: 1.5px;
-    margin-left: -0.75px;
-    background: var(--text-muted);
-    opacity: 0.65;
-  }
-  .pace-bar {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    border-radius: 4px;
-  }
-  .pace-delta {
-    text-align: right;
-    font-size: 12px;
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-  }
-  .pace-delta { color: hsl(var(--pace-h) 85% 32%); }
-  :root[data-theme="dark"] .pace-delta { color: hsl(var(--pace-h) 85% 62%); }
-  .pace-5h {
-    font-size: 11px;
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-    text-align: center;
-    padding: 2px 5px;
-    border-radius: 6px;
-    background: var(--track);
-    color: var(--text-secondary);
-    white-space: nowrap;
-  }
-  .pace-5h.cool {
-    background: rgba(12, 163, 12, 0.14);
-    color: var(--good);
-  }
-  .pace-5h.warm {
-    background: rgba(250, 178, 25, 0.2);
-    color: #9a6500;
-  }
-  :root[data-theme="dark"] .pace-5h.warm {
-    color: var(--warning);
-  }
-  .pace-5h.hot {
-    background: rgba(208, 59, 59, 0.18);
-    color: var(--critical);
-  }
-  :root[data-theme="dark"] .pace-5h.hot {
-    background: rgba(200, 43, 57, 0.28);
-    color: #ff858d;
-  }
-  .pace-legend {
-    display: flex;
-    justify-content: space-between;
-    margin-top: 6px;
-    font-size: 11px;
-    color: var(--text-muted);
   }
   .provider-logo {
     width: 20px;
@@ -479,21 +348,6 @@
     background: rgba(250, 178, 25, 0.16);
     color: #fab219;
   }
-  .usage-pct.pace {
-    padding: 2px 8px;
-    margin-block: -2px;
-    border-radius: 7px;
-    font-weight: 700;
-    background: hsl(var(--pace-h) 75% 42% / var(--pace-a));
-    color: hsl(var(--pace-h) 90% 28%);
-  }
-  :root[data-theme="dark"] .usage-pct.pace {
-    color: hsl(var(--pace-h) 90% 68%);
-  }
-  .usage-pct.pace.strong,
-  :root[data-theme="dark"] .usage-pct.pace.strong {
-    color: #fff;
-  }
   .usage-pct.serious {
     color: #211504;
     background: #ff914c;
@@ -528,29 +382,88 @@
     box-shadow: 0 0 0 1.5px var(--surface-1);
     pointer-events: none;
   }
+  .meter-bar.has-pace {
+    margin-bottom: 22px;
+  }
+  .meter-track {
+    position: relative;
+  }
+  .meter-gap {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+  }
+  .meter-gap.over {
+    background: repeating-linear-gradient(135deg, hsl(var(--pace-h) 80% 46%) 0 4px, hsl(var(--pace-h) 80% 62%) 4px 8px);
+  }
+  .meter-gap.under {
+    background: repeating-linear-gradient(135deg, hsl(145 60% 42% / 0.4) 0 4px, transparent 4px 8px);
+  }
+  .meter-bracket {
+    position: absolute;
+    top: 13px;
+    height: 5px;
+    border: 1.5px solid hsl(var(--pace-h) 70% 45%);
+    border-top: 0;
+    border-radius: 0 0 3px 3px;
+    pointer-events: none;
+  }
+  .pace-tag {
+    position: absolute;
+    top: 16px;
+    transform: translateX(-50%);
+    padding: 1px 6px;
+    border-radius: 5px;
+    font-size: 11.5px;
+    font-weight: 700;
+    line-height: 1.3;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+    background: hsl(var(--pace-h) 75% 42% / var(--pace-a));
+    color: hsl(var(--pace-h) 90% 26%);
+    pointer-events: none;
+  }
+  .meter-bracket + .pace-tag { top: 19px; }
+  :root[data-theme="dark"] .pace-tag { color: hsl(var(--pace-h) 90% 70%); }
+  .pace-tag.strong, :root[data-theme="dark"] .pace-tag.strong { color: #fff; }
+  .use-now-chip, .rank-chip {
+    flex: none;
+    padding: 1px 6px;
+    border-radius: 5px;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.4;
+    font-variant-numeric: tabular-nums;
+  }
+  .use-now-chip {
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    background: var(--use-now);
+    color: #fff;
+  }
+  :root[data-theme="dark"] .use-now-chip { color: #0b0b0b; }
+  .rank-chip {
+    background: var(--track);
+    color: var(--text-muted);
+  }
+  .rank-note {
+    font-size: 11.5px;
+    font-weight: 500;
+    color: var(--text-muted);
+  }
+  .card.use-now,
+  .card.use-now[data-key]:hover {
+    border-radius: 6px;
+    background: var(--use-now-bg);
+    box-shadow: 0 0 0 6px var(--use-now-bg);
+    outline: 1.5px solid var(--use-now);
+    outline-offset: 6px;
+  }
   .meter-fill {
     height: 100%;
     border-radius: 5px;
     background: var(--accent);
     transition: width 0.4s ease;
-  }
-  .meter-pace-track {
-    height: 4px;
-    border-radius: 2px;
-    background: var(--track);
-    overflow: hidden;
-    margin-top: 6px;
-  }
-  .meter-pace-fill {
-    height: 100%;
-    border-radius: 2px;
-    background: var(--text-secondary);
-    opacity: 0.6;
-    transition: width 0.4s ease;
-  }
-  :root:not([data-pace-display="marker"]) .meter-expected,
-  :root[data-pace-display="marker"] .meter-pace-track {
-    display: none;
   }
   .sub {
     display: flex;
@@ -714,11 +627,6 @@
       .page { padding-top: calc(18px + env(safe-area-inset-top)); }
     }
     .usage-section { padding: 12px 14px; margin-bottom: 10px; }
-    .pace-summary { padding: 10px 14px; }
-    .pace-cols, .pace-row { grid-template-columns: 20px 54px 1fr 38px 38px; gap: 5px; }
-    .pace-row { padding: 4px 0; font-size: 12.5px; }
-    .pace-delta { font-size: 11.5px; }
-    .pace-5h { font-size: 10.5px; padding: 1px 4px; }
     .section-head { margin-bottom: 12px; }
     .meter-bar, .sub { margin-top: 6px; }
     .meter-pace-track { margin-top: 4px; }
@@ -739,20 +647,6 @@
   <div class="page">
     <div id="error" class="error hidden"></div>
 
-    <section class="usage-section pace-summary hidden" id="weekly-pace-section" aria-label="Weekly pace priority">
-      <div class="pace-head">
-        <span class="pace-title">Use first</span>
-        <span class="pace-hint">pace diff</span>
-      </div>
-      <div class="pace-cols" aria-hidden="true">
-        <span></span><span></span><span></span><span>7d</span><span>5h</span>
-      </div>
-      <div id="weekly-pace-rows"></div>
-      <div class="pace-legend">
-        <span>← spare 7d</span>
-        <span>ahead →</span>
-      </div>
-    </section>
 
     <section class="usage-section hidden" id="claude-section">
       <div class="section-head">
@@ -831,38 +725,12 @@
             </label>
             <label class="title-option">
               <input type="radio" name="favicon-mode" value="use-first">
-              Use first model
+              Use now model
             </label>
           </div>
         </div>
 
-        <div class="pace-settings" role="group" aria-labelledby="pace-settings-label">
-          <span class="title-settings-label" id="pace-settings-label">Expected usage display</span>
-          <div class="title-settings-options">
-            <label class="title-option">
-              <input type="radio" name="pace-display" value="bar" checked>
-              Separate bar
-            </label>
-            <label class="title-option">
-              <input type="radio" name="pace-display" value="marker">
-              Marker on usage bar
-            </label>
-          </div>
-        </div>
 
-        <div class="pace-settings" role="group" aria-labelledby="pct-settings-label">
-          <span class="title-settings-label" id="pct-settings-label">Card percentage</span>
-          <div class="title-settings-options">
-            <label class="title-option">
-              <input type="radio" name="pct-display" value="used" checked>
-              Current usage
-            </label>
-            <label class="title-option">
-              <input type="radio" name="pct-display" value="diff">
-              Pace diff
-            </label>
-          </div>
-        </div>
       </details>
     </footer>
   </div>
@@ -1327,31 +1195,38 @@ function compactCard({ label, note, history }) {
   `;
 }
 
-function meterCard({ label, percent, resetsAt, sub, expectedPercent, note, valueText, history, wide, accent }, status) {
+function paceMarkup(pct, expPct) {
+  const diff = Math.round(pct - expPct);
+  const grad = paceGradient(pct - expPct);
+  const lo = Math.min(pct, expPct);
+  const hi = Math.max(pct, expPct);
+  // A bracket only reads well when the gap is wide enough to hold the tag.
+  const bracket = hi - lo >= 9;
+  const tagLeft = Math.min(91, Math.max(9, bracket ? (lo + hi) / 2 : expPct));
+  const text = diff > 0 ? `+${diff}%` : `${diff}%`;
+  const label = diff > 0 ? `${diff}% ahead of pace` : diff < 0 ? `${-diff}% under pace` : 'on pace';
+  return {
+    style: grad.style,
+    gap: hi - lo < 1 ? '' : `<div class="meter-gap ${pct > expPct ? 'over' : 'under'}" style="left:${lo}%;width:${hi - lo}%"></div>`,
+    below: `${bracket ? `<div class="meter-bracket" style="left:${lo}%;width:${hi - lo}%"></div>` : ''}`
+      + `<span class="pace-tag${grad.strong ? ' strong' : ''}" style="left:${tagLeft}%" role="img" aria-label="${label}" title="${label}">${diff === 0 ? '0%' : text}</span>`,
+  };
+}
+
+function meterCard({ label, percent, resetsAt, sub, expectedPercent, note, valueText, history, wide, accent, rankKey }) {
   const pct = Math.max(0, Math.min(100, percent));
   const hasPace = expectedPercent != null;
   const expPct = hasPace ? Math.max(0, Math.min(100, expectedPercent)) : 0;
   const detail = sub || fmtReset(resetsAt);
   const usedText = `${pct.toFixed(0)}%`;
-  const roundedDiff = hasPace ? Math.round(pct - expPct) : null;
-  const diffText = roundedDiff == null ? usedText
-    : roundedDiff > 0 ? `+${roundedDiff}%`
-    : roundedDiff === 0 ? '0%' : `${roundedDiff}%`;
   const usedStatus = percentToStatus(pct);
-  const diffStatus = status;
-  const isDiff = document.documentElement.dataset.pctDisplay === 'diff';
-  const shown = isDiff ? diffText : usedText;
-  const activeStatus = isDiff ? diffStatus : usedStatus;
-  const grad = hasPace ? paceGradient(pct - expPct) : null;
-  const dataAttrs = `data-used="${usedText}" data-diff="${diffText}" data-status-used="${usedStatus}" data-status-diff="${diffStatus}"`
-    + (grad ? ` data-pace-style="${grad.style}" data-pace-strong="${grad.strong ? 1 : 0}"` : '');
-  const useGrad = isDiff && grad;
-  const cls = useGrad ? `usage-pct pace${grad.strong ? ' strong' : ''}`
-    : activeStatus === 'good' ? 'usage-pct' : `usage-pct ${activeStatus}`;
-  const aria = activeStatus === 'good' ? '' : ` role="img" aria-label="${shown}, ${activeStatus}"`;
-  const badge = `<span class="${cls}"${useGrad ? ` style="${grad.style}"` : ''} ${dataAttrs}${aria}>${shown}</span>`;
+  const cls = usedStatus === 'good' ? 'usage-pct' : `usage-pct ${usedStatus}`;
+  const aria = usedStatus === 'good' ? '' : ` role="img" aria-label="${usedText}, ${usedStatus}"`;
+  const badge = `<span class="${cls}"${aria}>${usedText}</span>`;
+  const pace = hasPace ? paceMarkup(pct, expPct) : null;
+  const styles = [accent ? `--accent:${accent}` : '', pace ? pace.style : ''].filter(Boolean).join(';');
   return `
-    <div class="card${wide ? ' card-wide' : ''}"${accent ? ` style="--accent:${accent}"` : ''}${cardAttrs(history)}>
+    <div class="card${wide ? ' card-wide' : ''}"${styles ? ` style="${styles}"` : ''}${rankKey ? ` data-rank-key="${escapeHtml(rankKey)}"` : ''}${accent ? ` style="--accent:${accent}"` : ''}${cardAttrs(history)}>
       <div class="card-head">
         <div class="card-title">
           <span class="label">${label}</span>
@@ -1363,11 +1238,10 @@ function meterCard({ label, percent, resetsAt, sub, expectedPercent, note, value
         </div>
       </div>
       ${valueText ? `<div class="value">${valueText} used</div>` : ''}
-      <div class="meter-bar">
-        <div class="meter-track"><div class="meter-fill" style="width:${pct}%"></div></div>
-        ${hasPace ? `<div class="meter-expected" style="left:${expPct}%"></div>` : ''}
+      <div class="meter-bar${pace ? ' has-pace' : ''}">
+        <div class="meter-track"><div class="meter-fill" style="width:${pct}%"></div>${pace ? pace.gap : ''}</div>
+        ${pace ? `<div class="meter-expected" style="left:${expPct}%"></div>${pace.below}` : ''}
       </div>
-      ${hasPace ? `<div class="meter-pace-track"><div class="meter-pace-fill" style="width:${expPct}%"></div></div>` : ''}
       ${note ? `<div class="note">${note}</div>` : ''}
       ${historyBlock(history)}
     </div>
@@ -1550,23 +1424,6 @@ function poolLogosHtml(pool) {
   return escapeHtml(pool);
 }
 
-function paceLogosHtml(entry) {
-  if (entry.provider === 'claude') {
-    return `<img class="pace-logo" src="/logos/claude.svg" alt="Claude" width="16" height="16">`;
-  }
-  if (entry.provider === 'codex') {
-    return `<img class="pace-logo provider-logo-codex" src="/logos/codex.svg" alt="Codex" width="16" height="16">`;
-  }
-  const ag = `<img class="pace-logo" src="/logos/antigravity.svg" alt="" width="16" height="16">`;
-  if (/gemini/i.test(entry.name)) {
-    return `${ag}<img class="pool-logo pool-logo-mono" src="/logos/gemini.svg" alt="" width="12" height="12">`;
-  }
-  if (/claude/i.test(entry.name) && /gpt|openai|codex/i.test(entry.name)) {
-    return `${ag}<img class="pool-logo pool-logo-color" src="/logos/claude.svg" alt="" width="12" height="12"><img class="pool-logo pool-logo-mono" src="/logos/codex.svg" alt="" width="12" height="12">`;
-  }
-  return `${ag}<span class="pace-name-text">${escapeHtml(entry.name)}</span>`;
-}
-
 function rankWeeklyPace(entries) {
   return entries
     .map((entry) => {
@@ -1587,55 +1444,29 @@ function rankWeeklyPace(entries) {
     .sort((a, b) => a.tier - b.tier || a.score - b.score || a.delta - b.delta || (a.pct5 ?? 0) - (b.pct5 ?? 0) || a.pct7 - b.pct7);
 }
 
-function renderWeeklyPace(entries) {
-  const section = document.getElementById('weekly-pace-section');
-  const rowsEl = document.getElementById('weekly-pace-rows');
+// Rank the weekly pools on their own cards, so the one to use now stands out in place.
+function markUseNow(entries) {
   const ranked = rankWeeklyPace(entries);
   latestTopEntry = ranked[0] || null;
-  if (entries.length < 2) {
-    section.classList.add('hidden');
-    rowsEl.innerHTML = '';
-    return;
-  }
-
-  const scale = Math.max(50, ...ranked.map(e => Math.abs(e.delta)));
-  rowsEl.innerHTML = ranked.map((entry, index) => {
-    const rounded = Math.round(entry.delta);
-    const deltaText = rounded > 0 ? `+${rounded}%` : rounded === 0 ? '0%' : `${rounded}%`;
-    const grad = paceGradient(entry.delta);
-    const barColor = `hsl(var(--pace-h) 75% 45% / max(0.45, var(--pace-a)))`;
-    const widthPct = Math.min(50, (Math.abs(entry.delta) / scale) * 50);
-    const barStyle = rounded < 0
-      ? `right:50%;width:${widthPct.toFixed(1)}%;background:${barColor}${entry.tier === 1 ? ';opacity:0.6' : ''}`
-      : rounded > 0
-      ? `left:50%;width:${widthPct.toFixed(1)}%;background:${barColor}`
-      : '';
-    const isTop = index === 0 && entry.tier === 0 && rounded <= 0;
-    const pill5hCls = entry.pct5 == null ? ''
-      : entry.hot5h ? ' hot'
-      : entry.warm5h ? ' warm'
-      : entry.cool5h ? ' cool' : '';
-    const rounded5 = entry.delta5 != null ? Math.round(entry.delta5) : null;
-    const pill5hText = entry.pct5 == null ? '—'
-      : rounded5 != null ? (rounded5 > 0 ? `+${rounded5}%` : rounded5 === 0 ? '0%' : `${rounded5}%`)
-      : `${Math.round(entry.pct5)}%`;
-    const title = `${entry.name}: 7d ${Math.round(entry.pct7)}% vs ${Math.round(entry.exp7)}% expected`
-      + (entry.pct5 != null ? `, 5h ${Math.round(entry.pct5)}%` : '');
-    return `
-      <div class="pace-row${entry.full ? ' blocked' : ''}" data-pace-provider="${entry.provider}" data-pace-name="${escapeHtml(entry.name)}">
-        <span class="pace-rank${isTop ? ' top' : ''}">#${index + 1}</span>
-        <span class="pace-name" title="${escapeHtml(title)}" aria-label="${escapeHtml(entry.name)}">
-          ${paceLogosHtml(entry)}
-        </span>
-        <div class="pace-track" style="${grad.style}">
-          ${barStyle ? `<div class="pace-bar" style="${barStyle}"></div>` : ''}
-          <div class="pace-zero"></div>
-        </div>
-        <span class="pace-delta" style="${grad.style}">${deltaText}</span>
-        <span class="pace-5h${pill5hCls}" aria-label="5h ${pill5hText}">${pill5hText}</span>
-      </div>`;
-  }).join('');
-  section.classList.remove('hidden');
+  if (ranked.length < 2) return;
+  ranked.forEach((entry, index) => {
+    const card = document.querySelector(`.card[data-rank-key="${CSS.escape(entry.key)}"]`);
+    const title = card?.querySelector('.card-title');
+    if (!title) return;
+    const useNow = index === 0 && !entry.full;
+    card.classList.toggle('use-now', useNow);
+    const chip = document.createElement('span');
+    chip.className = useNow ? 'use-now-chip' : 'rank-chip';
+    chip.textContent = useNow ? 'Use now' : `#${index + 1}`;
+    title.prepend(chip);
+    const why = entry.full ? 'limit reached' : entry.tier === 1 ? '5h almost full' : '';
+    if (why) {
+      const note = document.createElement('span');
+      note.className = 'rank-note';
+      note.textContent = why;
+      title.append(note);
+    }
+  });
 }
 
 function showProvider(section, response) {
@@ -1677,7 +1508,7 @@ async function refresh() {
     const p = opts.percent ?? 0;
     const status = meterStatus(p, opts.expectedPercent);
     meters.push({ provider, tag: opts.tag, percent: p, status, dot: opts.dot !== false });
-    return meterCard(opts, status);
+    return meterCard(opts);
   }
 
   provider = 'claude';
@@ -1715,9 +1546,11 @@ async function refresh() {
       resetsAt: weeklyResetsAt,
       expectedPercent: weeklyPace,
       history: windowHistory('weekly', weeklyResetsAt, SEVEN_DAYS_MS),
+      rankKey: 'claude',
     }));
     if (weeklyPace != null) {
       weeklyEntries.push({
+        key: 'claude',
         provider: 'claude',
         name: 'Claude',
         percent: weeklyPct,
@@ -1829,6 +1662,7 @@ async function refresh() {
           resetsAt,
           expectedPercent: expected,
           history: windowHistory(codexMetricId(limit), resetsAt, windowMs),
+          rankKey: windowMs === SEVEN_DAYS_MS ? 'codex' : undefined,
         });
       });
     const codex5h = validLimits.find(l => (l.window_minutes || 0) * 60 * 1000 === FIVE_HOURS_MS);
@@ -1837,6 +1671,7 @@ async function refresh() {
       const codex7dPace = expectedProgress(codex7d.resets_at, SEVEN_DAYS_MS);
       if (codex7dPace != null) {
         weeklyEntries.push({
+          key: 'codex',
           provider: 'codex',
           name: 'Codex',
           percent: codex7d.percent,
@@ -1897,7 +1732,7 @@ async function refresh() {
           ungrouped.push(model);
         }
       }
-      const renderModel = (model, shortLabel, accent) => {
+      const renderModel = (model, shortLabel, accent, pool) => {
         const resetsAt = model.resets_at;
         const windowMs = (model.window_minutes || 0) * 60 * 1000;
         const expected = windowMs ? expectedProgress(resetsAt, windowMs) : null;
@@ -1913,18 +1748,20 @@ async function refresh() {
           expectedPercent: expected,
           accent,
           history: windowHistory(model.kind, resetsAt, windowMs),
+          rankKey: pool && windowMs === SEVEN_DAYS_MS ? `ag:${pool}` : undefined,
         });
       };
       for (const [pool, items] of grouped) {
         const accent = /gemini/i.test(pool) ? undefined : 'var(--antigravity-partner)';
         cards.push(`<div class="model-group-head">${poolLogosHtml(pool)}</div>`);
-        for (const model of items) cards.push(renderModel(model, true, accent));
+        for (const model of items) cards.push(renderModel(model, true, accent, pool));
         const pool5h = items.find(m => (m.window_minutes || 0) * 60 * 1000 === FIVE_HOURS_MS);
         const pool7d = items.find(m => (m.window_minutes || 0) * 60 * 1000 === SEVEN_DAYS_MS);
         if (pool7d) {
           const pool7dPace = expectedProgress(pool7d.resets_at, SEVEN_DAYS_MS);
           if (pool7dPace != null) {
             weeklyEntries.push({
+              key: `ag:${pool}`,
               provider: 'antigravity',
               color: accent,
               name: pool,
@@ -1966,7 +1803,7 @@ async function refresh() {
     lastError = err;
   }
 
-  renderWeeklyPace(weeklyEntries);
+  markUseNow(weeklyEntries);
 
   if (visibleSections) {
     errorEl.classList.add('hidden');
@@ -2096,59 +1933,6 @@ if (isIosStandalonePwa()) {
   titleSettings.classList.add('hidden');
   faviconSettings.classList.add('hidden');
 }
-
-const paceDisplayInputs = document.querySelectorAll('input[name="pace-display"]');
-let paceDisplay = 'bar';
-try {
-  if (localStorage.getItem('pace-display') === 'marker') paceDisplay = 'marker';
-} catch (err) { /* Storage blocked. */ }
-document.documentElement.dataset.paceDisplay = paceDisplay;
-paceDisplayInputs.forEach(input => {
-  input.checked = input.value === paceDisplay;
-  input.addEventListener('change', () => {
-    if (!input.checked) return;
-    document.documentElement.dataset.paceDisplay = input.value;
-    try { localStorage.setItem('pace-display', input.value); } catch (err) { /* Storage blocked. */ }
-  });
-});
-
-const pctDisplayInputs = document.querySelectorAll('input[name="pct-display"]');
-let pctDisplay = 'used';
-try {
-  if (localStorage.getItem('pct-display') === 'diff') pctDisplay = 'diff';
-} catch (err) { /* Storage blocked. */ }
-document.documentElement.dataset.pctDisplay = pctDisplay;
-function applyPctDisplay(mode) {
-  document.documentElement.dataset.pctDisplay = mode;
-  document.querySelectorAll('.usage-pct[data-used]').forEach((el) => {
-    const isDiff = mode === 'diff';
-    const text = isDiff ? el.dataset.diff : el.dataset.used;
-    const st = isDiff ? el.dataset.statusDiff : el.dataset.statusUsed;
-    el.textContent = text;
-    if (isDiff && el.dataset.paceStyle) {
-      el.className = `usage-pct pace${el.dataset.paceStrong === '1' ? ' strong' : ''}`;
-      el.setAttribute('style', el.dataset.paceStyle);
-    } else {
-      el.className = st && st !== 'good' ? `usage-pct ${st}` : 'usage-pct';
-      el.removeAttribute('style');
-    }
-    if (st && st !== 'good') {
-      el.setAttribute('role', 'img');
-      el.setAttribute('aria-label', `${text}, ${st}`);
-    } else {
-      el.removeAttribute('role');
-      el.removeAttribute('aria-label');
-    }
-  });
-}
-pctDisplayInputs.forEach(input => {
-  input.checked = input.value === pctDisplay;
-  input.addEventListener('change', () => {
-    if (!input.checked) return;
-    applyPctDisplay(input.value);
-    try { localStorage.setItem('pct-display', input.value); } catch (err) { /* Storage blocked. */ }
-  });
-});
 
 function urlBase64ToUint8Array(base64String) {
   const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
