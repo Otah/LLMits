@@ -528,6 +528,15 @@
     padding: 16px 20px;
     font-size: 14px;
   }
+  .provider-error {
+    grid-column: 1 / -1;
+    font-size: 13px;
+    color: var(--critical);
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid color-mix(in srgb, var(--critical) 35%, transparent);
+    background: color-mix(in srgb, var(--critical) 8%, transparent);
+  }
   .hidden { display: none; }
 
   @media (pointer: coarse) {
@@ -1262,6 +1271,28 @@ async function refresh() {
 
   let visibleSections = 0;
   let lastError = null;
+  const failedSections = [];
+
+  async function readUsageResponse(result) {
+    const res = result.status === 'fulfilled' ? result.value : null;
+    if (!res) throw result.reason;
+    const data = await res.json().catch(() => null);
+    if (!res.ok) {
+      const err = new Error(data?.error || `HTTP ${res.status}`);
+      err.status = res.status;
+      throw err;
+    }
+    if (!data) throw new Error('Invalid JSON response');
+    return { res, data };
+  }
+
+  function handleProviderError(section, cardsEl, err) {
+    lastError = err;
+    cardsEl.innerHTML = '';
+    section.querySelector('.updated').textContent = '';
+    section.classList.add('hidden');
+    if (err?.status !== 404) failedSections.push({ section, cardsEl, err });
+  }
 
   // Collect every rendered meter so the tab can list each one and dot the worst.
   // dot:false meters (the monthly credit cap) still show in the title but never
@@ -1277,10 +1308,7 @@ async function refresh() {
 
   provider = 'claude';
   if (isProviderEnabled('claude')) try {
-    const res = results[0].status === 'fulfilled' ? results[0].value : null;
-    if (!res) throw results[0].reason;
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Unknown error');
+    const { res, data } = await readUsageResponse(results[0]);
 
     const limitsByKind = Object.fromEntries((data.limits || []).map(l => [l.kind, l]));
     const sessionLimit = limitsByKind.session;
@@ -1387,17 +1415,12 @@ async function refresh() {
     showProvider(claudeSection, res);
     visibleSections += 1;
   } catch (err) {
-    claudeSection.classList.add('hidden');
-    claudeCardsEl.innerHTML = '';
-    lastError = err;
+    handleProviderError(claudeSection, claudeCardsEl, err);
   }
 
   provider = 'codex';
   if (isProviderEnabled('codex')) try {
-    const res = results[1].status === 'fulfilled' ? results[1].value : null;
-    if (!res) throw results[1].reason;
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Unknown error');
+    const { res, data } = await readUsageResponse(results[1]);
 
     const limits = Array.isArray(data.codex?.windows) ? data.codex.windows : data.limits;
     if (!Array.isArray(limits) || !limits.length) throw new Error('Codex returned no rate-limit windows');
@@ -1442,17 +1465,12 @@ async function refresh() {
     showProvider(codexSection, res);
     visibleSections += 1;
   } catch (err) {
-    codexSection.classList.add('hidden');
-    codexCardsEl.innerHTML = '';
-    lastError = err;
+    handleProviderError(codexSection, codexCardsEl, err);
   }
 
   provider = 'antigravity';
   if (isProviderEnabled('antigravity')) try {
-    const res = results[2].status === 'fulfilled' ? results[2].value : null;
-    if (!res) throw results[2].reason;
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Unknown error');
+    const { res, data } = await readUsageResponse(results[2]);
 
     const models = Array.isArray(data.antigravity?.models) ? data.antigravity.models : data.limits;
     const cards = [];
@@ -1519,13 +1537,15 @@ async function refresh() {
     showProvider(antigravitySection, res);
     visibleSections += 1;
   } catch (err) {
-    antigravitySection.classList.add('hidden');
-    antigravityCardsEl.innerHTML = '';
-    lastError = err;
+    handleProviderError(antigravitySection, antigravityCardsEl, err);
   }
 
   if (visibleSections) {
     errorEl.classList.add('hidden');
+    for (const { section, cardsEl, err } of failedSections) {
+      cardsEl.innerHTML = `<div class="provider-error">Unavailable: ${escapeHtml(err?.message || 'Unknown error')}</div>`;
+      section.classList.remove('hidden');
+    }
     updateTab(meters);
   } else {
     errorEl.textContent = 'Failed to load usage data: ' + (lastError?.message || 'No available usage source.');
