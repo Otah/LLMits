@@ -2233,24 +2233,41 @@ if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notifica
 }
 
 if ('serviceWorker' in navigator) {
+  const uiVersion = '__UI_VERSION__';
+  let reloading = false;
+  function reloadForUpdate() {
+    if (reloading) return;
+    reloading = true;
+    window.location.reload();
+  }
+  async function checkUiVersion() {
+    try {
+      const response = await fetch('/api/ui-version', { cache: 'no-store' });
+      if (!response.ok) return;
+      const { version } = await response.json();
+      if (version && version !== uiVersion) reloadForUpdate();
+    } catch (err) { /* Keep the current page when offline. */ }
+  }
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').then((reg) => {
+    navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).then((reg) => {
       updateNotifyButton();
 
       // Reload once a new SW takes over, so an already-open tab can't keep
       // rendering the old build after an update.
-      let refreshed = false;
-      navigator.serviceWorker.addEventListener('controllerchange', () => {
-        if (refreshed) return;
-        refreshed = true;
-        window.location.reload();
-      });
+      navigator.serviceWorker.addEventListener('controllerchange', reloadForUpdate);
 
       // Force an update check whenever the app is foregrounded — a backgrounded
       // PWA can be suspended for a long time without ever re-checking for updates.
       document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible') reg.update();
+        if (document.visibilityState === 'visible') {
+          reg.update().catch(() => {});
+          checkUiVersion();
+        }
       });
+      window.addEventListener('pageshow', (event) => {
+        if (event.persisted) checkUiVersion();
+      });
+      checkUiVersion();
     });
   });
 }
