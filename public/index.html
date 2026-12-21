@@ -43,13 +43,19 @@
     --track:           #e9e9ed;
     --history-link:    #235fa5;
     --row-hover:       #f4f4f7;
+    --claude:          #b66b4f;
+    --codex:           #55555a;
+    --antigravity:     #796bae;
+    --antigravity-partner: #49719e;
     --chart-line:      #2a78d6;
     --good:            #0ca30c;
     --warning:         #fab219;
     --serious:         #ec835a;
     --critical:        #d03b3b;
     --use-now:         #096c47;
-    --use-now-bg:      rgba(9,108,71,0.07);
+    --use-now-bg:      rgba(9,108,71,0.06);
+    --use-now-border:  rgba(9,108,71,0.24);
+    --use-now-pill:    rgba(9,108,71,0.12);
   }
   :root[data-theme="dark"] {
     color-scheme: dark;
@@ -62,13 +68,19 @@
     --track:           #343436;
     --history-link:    #93bffa;
     --row-hover:       #262628;
+    --claude:          #b16d52;
+    --codex:           #c6c6c6;
+    --antigravity:     #796caf;
+    --antigravity-partner: #547aa5;
     --chart-line:      #3987e5;
     --good:            #0ca30c;
     --warning:         #fab219;
     --serious:         #ec835a;
     --critical:        #e66767;
     --use-now:         #70dfb0;
-    --use-now-bg:      rgba(112,223,176,0.09);
+    --use-now-bg:      rgba(112,223,176,0.08);
+    --use-now-border:  rgba(112,223,176,0.26);
+    --use-now-pill:    rgba(112,223,176,0.15);
   }
 
   * { box-sizing: border-box; }
@@ -199,62 +211,60 @@
   }
   .provider-order li span { flex: 1; }
   .provider-order .btn { padding: 3px 9px; }
-  .providers, #antigravity-cards {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: start;
-    gap: 14px;
-  }
-  .providers:has(> .panel.hidden) > .panel,
-  #antigravity-section, .panel:only-child,
-  #antigravity-cards > .card {
-    grid-column: 1 / -1;
-  }
-  .panel, #antigravity-cards > .card {
+  #claude-section { --accent: var(--claude); }
+  #codex-section { --accent: var(--codex); }
+  #antigravity-section { --accent: var(--antigravity); }
+  .usage-section {
+    margin-bottom: 14px;
+    padding: 18px 20px;
+    border-radius: 24px;
     background: var(--surface-1);
-    padding: 17px 18px 18px;
-    border-radius: 16px;
-    border: 1px solid var(--border);
-    min-width: 0;
   }
-  .panel { container-type: inline-size; }
-  .panel > .cards, .pool {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 20px;
+  .usage-section.best {
+    background: linear-gradient(var(--use-now-bg) 0 0), var(--surface-1);
+    box-shadow: inset 0 0 0 1px var(--use-now-border);
   }
-  .section-head, h2, h3, .pool-icons, .pace-footer {
+  .provider-logo {
+    width: 20px;
+    height: 20px;
+  }
+  :root[data-theme="dark"] .provider-logo-codex {
+    filter: invert(1);
+  }
+  .section-head {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    margin-bottom: 16px;
+  }
+  h2 {
     display: flex;
     align-items: center;
     gap: 8px;
-  }
-  .section-head { justify-content: space-between; }
-  h2, h3 {
     margin: 0;
-    font-size: 17px;
-    font-weight: 630;
-    letter-spacing: -0.025em;
+    font-size: 16px;
+    font-weight: 500;
   }
-  .panel:not(.pool) > .section-head { margin-bottom: 20px; }
-  #antigravity-section > .section-head { margin: 5px 0 12px; }
-  #antigravity-section h2 {
-    font-size: 14px;
-    color: var(--text-secondary);
-  }
-  .gemini-logo { filter: invert(55%) sepia(43%) saturate(1046%) hue-rotate(198deg); }
-  .pool-icons { gap: 3px; }
-  .pool-icons img { width: 18px; height: 18px; }
-  :root[data-theme="dark"] .provider-logo-codex { filter: invert(1); }
-  .pace-footer, .updated, .resets, #highlight-description {
-    font-size: 12px;
+  .updated, .resets, .pace-footer, #highlight-description {
+    font-size: 13px;
     color: var(--text-muted);
   }
+  .pace-footer, #highlight-description { font-size: 12px; }
   .pace-footer {
-    margin-top: 16px;
+    display: flex;
+    align-items: center;
     justify-content: space-between;
     flex-wrap: wrap;
+    gap: 4px 12px;
+    margin: 14px 4px 0;
   }
-  .updated:not(:empty), .resets { margin: 0 0 16px; }
+  .updated:not(:empty) { margin: -8px 0 14px; }
+  .resets {
+    margin: -6px 0 16px;
+    color: var(--text-secondary);
+  }
   #highlight-description { margin: 8px 0 0; line-height: 1.5; }
   .best-label {
     color: var(--use-now);
@@ -262,7 +272,76 @@
     font-weight: 650;
     white-space: nowrap;
   }
-  .card { min-width: 0; }
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 20px 28px;
+  }
+  .card-wide, .cards > .card:only-child {
+    grid-column: 1 / -1;
+  }
+  .pool-group {
+    grid-column: 1 / -1;
+    padding: 10px 12px;
+    margin: 0 -12px;
+    border-radius: 14px;
+    border: 1px solid transparent;
+  }
+  .pool-group:first-child {
+    margin-top: -10px;
+  }
+  .pool-group:last-child {
+    margin-bottom: -10px;
+  }
+  .pool-group + .pool-group {
+    margin-top: 4px;
+    padding-top: 14px;
+    border-top-color: var(--border);
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+  }
+  .pool-group.best {
+    background: var(--use-now-bg);
+    border-color: var(--use-now-border);
+    border-radius: 14px;
+  }
+  .pool-group.best + .pool-group {
+    border-top-color: transparent;
+  }
+  .model-group-head {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  .pool-heading {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 550;
+    color: var(--text-secondary);
+  }
+  .pool-icons {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .pool-icons img, .pool-heading > img {
+    width: 15px;
+    height: 15px;
+  }
+  .gemini-logo { filter: invert(55%) sepia(43%) saturate(1046%) hue-rotate(198deg); }
+  .card {
+    min-width: 0;
+    container-type: inline-size;
+    padding: 8px 10px;
+    margin: -8px -10px;
+    border-radius: 12px;
+    border: 1px solid transparent;
+  }
   .card-head {
     display: flex;
     align-items: center;
@@ -298,28 +377,37 @@
     gap: 6px;
     flex: none;
   }
-  .usage-pct, .pace-diff { font-variant-numeric: tabular-nums; }
-  .usage-pct { font-weight: 630; font-size: 16px; }
+  .usage-pct, .pace-diff {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .usage-pct { font-weight: 600; font-size: 15px; }
   .usage-pct.full { color: var(--critical); }
   .pace-diff {
     color: var(--text-muted);
-    font-size: 14px;
-    min-width: 44px;
+    font-size: 13.5px;
+    min-width: 40px;
     text-align: right;
   }
-  .best .pace-diff { color: var(--use-now); font-weight: 660; }
-  .panel.best { background: linear-gradient(var(--use-now-bg) 0 0), var(--surface-1); }
+  .best .pace-diff {
+    color: var(--use-now);
+    background: var(--use-now-pill);
+    font-weight: 700;
+    padding: 1px 6px;
+    margin-block: -1px;
+    border-radius: 6px;
+    min-width: 0;
+  }
   .card.best {
     background: var(--use-now-bg);
-    box-shadow: 0 0 0 8px var(--use-now-bg);
-    border-radius: 5px;
+    border-color: var(--use-now-border);
   }
-  @container (max-width: 306px) {
+  @container (max-width: 300px) {
     .remaining { display: none; }
   }
-  @container (max-width: 340px) {
+  @container (max-width: 330px) {
     .card-head, .card-title, .card-right { gap: 5px; }
-    .pace-diff { min-width: 38px; font-size: 13px; }
+    .pace-diff { min-width: 36px; font-size: 13px; }
   }
   .value {
     margin-top: 4px;
@@ -331,27 +419,46 @@
     margin-top: 8px;
   }
   .meter-track {
-    height: 5px;
+    height: 10px;
     border-radius: 5px;
-    background: var(--track);
+    background-color: var(--track);
+    overflow: hidden;
   }
   .meter-expected {
     position: absolute;
-    top: -2px;
-    bottom: -2px;
-    width: 2px;
-    margin-left: -1px;
+    top: -3px;
+    bottom: -3px;
+    width: 3px;
+    margin-left: -1.5px;
     border-radius: 2px;
     background: var(--text-primary);
-    box-shadow: 0 0 0 1px var(--surface-1);
+    box-shadow: 0 0 0 1.5px var(--surface-1);
+    pointer-events: none;
   }
   .meter-fill {
     height: 100%;
     border-radius: 5px;
-    background: color-mix(in srgb, var(--text-primary) 56%, transparent);
+    background: var(--accent);
     transition: width 0.4s ease;
   }
-  .best .meter-fill { background: var(--use-now); }
+  .meter-pace-track {
+    height: 4px;
+    border-radius: 2px;
+    background: var(--track);
+    overflow: hidden;
+    margin-top: 6px;
+  }
+  .meter-pace-fill {
+    height: 100%;
+    border-radius: 2px;
+    background: var(--text-secondary);
+    opacity: 0.6;
+    transition: width 0.4s ease;
+  }
+  :root:not([data-pace-display="marker"]) .meter-expected,
+  :root[data-pace-display="marker"] .meter-pace-track {
+    display: none;
+  }
   .sub {
     display: flex;
     align-items: center;
@@ -388,7 +495,6 @@
   @media (hover: hover) {
     .card[data-key]:not(.best):hover {
       background: var(--row-hover);
-      box-shadow: 0 0 0 6px var(--row-hover);
     }
     .card[data-key]:hover .history-toggle { color: var(--history-link); opacity: 1; }
   }
@@ -513,13 +619,15 @@
     @media (hover: none) and (pointer: coarse) {
       .page { padding-top: calc(18px + env(safe-area-inset-top)); }
     }
-    .providers, #antigravity-cards { grid-template-columns: minmax(0, 1fr); gap: 10px; }
-    .panel, #antigravity-cards > .card { padding: 14px 15px 16px; }
-    .panel:not(.pool) > .section-head { margin-bottom: 16px; }
-    .panel > .cards, .pool { gap: 17px; }
-    h2, h3 { font-size: 16px; }
-    .card-head { font-size: 14px; }
-    .sub, .reset-inline { font-size: 12px; }
+    .usage-section { padding: 14px 16px; margin-bottom: 10px; }
+    .section-head { margin-bottom: 12px; }
+    .meter-bar, .sub { margin-top: 6px; }
+    .meter-pace-track { margin-top: 4px; }
+    h2, .card-head { font-size: 14px; }
+    .cards { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+    .pool-group + .pool-group { padding-top: 12px; }
+    .updated, .resets, .sub, .reset-inline { font-size: 12px; }
+    .meter-track { height: 8px; }
     .chart-plot { height: 80px; }
     .title-settings { margin-top: 14px; padding-top: 10px; }
     .actions-row { margin-top: 14px; }
@@ -532,9 +640,9 @@
     <div id="error" class="error hidden"></div>
 
     <div class="providers">
-      <section class="usage-section panel hidden" id="claude-section" data-model="claude">
+      <section class="usage-section hidden" id="claude-section" data-model="claude">
         <div class="section-head">
-          <h2><img src="/logos/claude.svg" alt="" width="22" height="22">Claude</h2>
+          <h2><img class="provider-logo" src="/logos/claude.svg" alt="" width="20" height="20">Claude</h2>
           <span class="best-label"></span>
         </div>
         <div class="updated"></div>
@@ -542,9 +650,9 @@
         <div class="cards" id="claude-cards"></div>
       </section>
 
-      <section class="usage-section panel hidden" id="codex-section" data-model="codex">
+      <section class="usage-section hidden" id="codex-section" data-model="codex">
         <div class="section-head">
-          <h2><img class="provider-logo-codex" src="/logos/codex.svg" alt="" width="22" height="22">Codex</h2>
+          <h2><img class="provider-logo provider-logo-codex" src="/logos/codex.svg" alt="" width="20" height="20">Codex</h2>
           <span class="best-label"></span>
         </div>
         <div class="updated"></div>
@@ -554,10 +662,10 @@
 
       <section class="usage-section hidden" id="antigravity-section">
         <div class="section-head">
-          <h2><img src="/logos/antigravity.svg" alt="" width="18" height="18">Antigravity</h2>
-          <span class="updated"></span>
+          <h2><img class="provider-logo" src="/logos/antigravity.svg" alt="" width="20" height="20">Antigravity</h2>
         </div>
-        <div id="antigravity-cards"></div>
+        <div class="updated"></div>
+        <div class="cards" id="antigravity-cards"></div>
       </section>
     </div>
 
@@ -592,6 +700,13 @@
             <label class="title-option"><input type="radio" name="highlight" value="off"> Off</label>
           </div>
           <p id="highlight-description" aria-live="polite"></p>
+        </div>
+        <div class="settings-section" role="group" aria-labelledby="pace-settings-label">
+          <span class="title-settings-label" id="pace-settings-label">Expected usage display</span>
+          <div class="title-settings-options">
+            <label class="title-option"><input type="radio" name="pace-display" value="bar" checked> Separate bar</label>
+            <label class="title-option"><input type="radio" name="pace-display" value="marker"> Marker on usage bar</label>
+          </div>
         </div>
         <div class="settings-section" role="group" aria-labelledby="provider-order-label">
           <span class="title-settings-label" id="provider-order-label">Provider order</span>
@@ -1080,7 +1195,7 @@ function cardDetails(detail, history) {
 
 function compactCard({ label, note, history }) {
   return `
-    <div class="card"${cardAttrs(history)}>
+    <div class="card card-wide"${cardAttrs(history)}>
       <div class="card-head">
         <span class="label">${label}</span>
       </div>
@@ -1098,11 +1213,13 @@ function paceDifference(diff) {
   return `<span class="pace-diff" role="img" aria-label="${label}" title="${label}">${text}</span>`;
 }
 
-function meterCard({ label, percent, resetsAt, sub, expectedPercent, note, valueText, history, windowName }) {
+function meterCard({ label, percent, resetsAt, sub, expectedPercent, note, valueText, history, windowName, wide, accent }) {
   const pct = Math.max(0, Math.min(100, percent));
+  const hasPace = expectedPercent != null;
+  const expPct = hasPace ? Math.max(0, Math.min(100, expectedPercent)) : 0;
   const detail = sub || fmtReset(resetsAt);
   return `
-    <div class="card"${windowName ? ` data-window="${windowName}"` : ''}${cardAttrs(history)}>
+    <div class="card${wide ? ' card-wide' : ''}"${windowName ? ` data-window="${windowName}"` : ''}${accent ? ` style="--accent:${accent}"` : ''}${cardAttrs(history)}>
       <div class="card-head">
         <div class="card-title">
           <span class="label">${label}</span>
@@ -1111,14 +1228,15 @@ function meterCard({ label, percent, resetsAt, sub, expectedPercent, note, value
         <div class="card-right">
           ${historyToggle(history)}
           <span class="usage-pct${pct >= 100 ? ' full' : ''}">${pct.toFixed(0)}%</span>
-          ${expectedPercent != null ? paceDifference(pct - expectedPercent) : ''}
+          ${hasPace ? paceDifference(pct - expPct) : ''}
         </div>
       </div>
       ${valueText ? `<div class="value">${valueText} used</div>` : ''}
       <div class="meter-bar">
         <div class="meter-track"><div class="meter-fill" style="width:${pct}%"></div></div>
-        ${expectedPercent != null ? `<div class="meter-expected" style="left:${expectedPercent}%" title="Expected usage ${Math.round(expectedPercent)}%"></div>` : ''}
+        ${hasPace ? `<div class="meter-expected" style="left:${expPct}%" title="Expected usage ${Math.round(expPct)}%"></div>` : ''}
       </div>
+      ${hasPace ? `<div class="meter-pace-track" title="Expected usage ${Math.round(expPct)}%"><div class="meter-pace-fill" style="width:${expPct}%"></div></div>` : ''}
       ${note ? `<div class="note">${note}</div>` : ''}
       ${historyBlock(history)}
     </div>
@@ -1293,7 +1411,7 @@ function updateTab(meters) {
 
 function poolHeading(pool) {
   if (/gemini/i.test(pool)) {
-    return '<img class="gemini-logo" src="/logos/gemini.svg" alt="" width="22" height="22">Gemini';
+    return '<img class="gemini-logo" src="/logos/gemini.svg" alt="" width="15" height="15">Gemini';
   }
   if (/claude/i.test(pool) && /gpt|openai|codex/i.test(pool)) {
     return '<span class="pool-icons"><img src="/logos/claude.svg" alt=""><img class="provider-logo-codex" src="/logos/codex.svg" alt=""></span>Claude / GPT';
@@ -1306,7 +1424,7 @@ const highlightDescriptions = {
   '5h': 'Green marks the lowest 5-hour pace difference.',
   '7d': 'Green marks the lowest weekly pace difference.',
   combined: 'Lowest score wins. Add the weekly gap to ¼ of the 5h gap. Models at 85% or more of their 5h limit come last.',
-  off: 'No highlights. The tick marks expected usage by now.',
+  off: 'No highlights. Expected usage is still shown by the pace bar or marker.',
 };
 const highlightInputs = document.querySelectorAll('input[name="highlight"]');
 let highlight = 'both';
@@ -1494,6 +1612,7 @@ async function refresh() {
           label: 'Extra usage credits',
           percent: eu.utilization ?? 0,
           valueText: euValue,
+          wide: true,
           resetsAt,
           expectedPercent: expectedProgress(resetsAt, month.end - month.start),
           history: creditsHistory,
@@ -1551,6 +1670,7 @@ async function refresh() {
         label: 'Individual usage limit',
         percent: individualLimit.percent,
         valueText,
+        wide: true,
         resetsAt: individualLimit.resets_at,
         // Its window length isn't reported, so there is no even-pace line.
         history: windowHistory('codex_individual', individualLimit.resets_at),
@@ -1611,15 +1731,18 @@ async function refresh() {
       };
       for (const [name, items] of grouped) {
         const pool = { key: `ag:${name}`, provider, name };
+        const accent = /gemini/i.test(name) ? undefined : 'var(--antigravity-partner)';
         pools.push(pool);
         cards.push(`
-          <section class="panel pool" data-model="${escapeHtml(pool.key)}">
-            <div class="section-head">
-              <h3>${poolHeading(name)}</h3>
+          <div class="pool-group" data-model="${escapeHtml(pool.key)}"${accent ? ` style="--accent:${accent}"` : ''}>
+            <div class="model-group-head">
+              <span class="pool-heading">${poolHeading(name)}</span>
               <span class="best-label"></span>
             </div>
-            ${items.map(item => renderModel(item, pool)).join('')}
-          </section>`);
+            <div class="cards">
+              ${items.map(item => renderModel(item, pool)).join('')}
+            </div>
+          </div>`);
       }
       for (const model of ungrouped) cards.push(renderModel(model));
     }
@@ -1635,6 +1758,7 @@ async function refresh() {
         label: 'Prompt credits',
         percent: promptCredits.percent,
         valueText,
+        wide: true,
         sub: `${fmtCount(promptCredits.available)} remaining`,
         history: windowHistory('antigravity_prompt_credits', null),
       }));
@@ -1785,6 +1909,21 @@ if (isIosStandalonePwa()) {
   titleSettings.classList.add('hidden');
   faviconSettings.classList.add('hidden');
 }
+
+const paceDisplayInputs = document.querySelectorAll('input[name="pace-display"]');
+let paceDisplay = 'bar';
+try {
+  if (localStorage.getItem('pace-display') === 'marker') paceDisplay = 'marker';
+} catch (err) { /* Storage blocked. */ }
+document.documentElement.dataset.paceDisplay = paceDisplay;
+paceDisplayInputs.forEach(input => {
+  input.checked = input.value === paceDisplay;
+  input.addEventListener('change', () => {
+    if (!input.checked) return;
+    document.documentElement.dataset.paceDisplay = input.value;
+    try { localStorage.setItem('pace-display', input.value); } catch (err) { /* Storage blocked. */ }
+  });
+});
 
 function urlBase64ToUint8Array(base64String) {
   const padding = '='.repeat((4 - (base64String.length % 4)) % 4);

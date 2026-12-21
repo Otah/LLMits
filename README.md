@@ -26,9 +26,11 @@ Earlier dashboard layout with sample data, free limit resets, and usage history
   (currently its 5-hour and 7-day windows).
 - **Antigravity limits** — quota windows and prompt credits reported by the
   local Antigravity CLI (`agy usage`) or a running Antigravity language server.
-- **Provider cards** — each row shows the local reset time, percentage used,
-  and difference from expected usage in percentage points. The tick marks
-  expected usage at an even pace. Negative numbers mean usage is below pace.
+- **Provider cards** — each provider displays 5-hour and 7-day windows in two
+  columns (stacked on mobile), showing the local reset time, percentage used,
+  and difference from expected usage in percentage points. Negative numbers mean
+  usage is below pace. Choose **Settings → Expected usage display** to show
+  expected usage as a **Separate bar** (default) or a **Marker on usage bar**.
   A reset countdown appears when space allows.
 - **Pace highlights** — choose **Settings → Highlight**. **Both** (default)
   highlights the lowest pace difference separately for each window. Choose
