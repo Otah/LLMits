@@ -869,23 +869,14 @@
 </div>
 
 <script>
-function severityToStatus(severity, percent) {
-  if (severity === 'critical') return 'critical';
-  if (severity === 'serious') return 'serious';
-  if (severity === 'warning') return 'warning';
-  if (severity === 'normal') {
-    if (percent >= 95) return 'critical';
-    if (percent >= 85) return 'serious';
-    if (percent >= 70) return 'warning';
-    return 'good';
-  }
+function percentToStatus(percent) {
   if (percent >= 95) return 'critical';
   if (percent >= 85) return 'serious';
   if (percent >= 70) return 'warning';
   return 'good';
 }
 
-function meterStatus(percent, expectedPercent, severity) {
+function meterStatus(percent, expectedPercent) {
   if (expectedPercent != null) {
     const ahead = Math.max(0, Math.min(100, percent)) - Math.max(0, Math.min(100, expectedPercent));
     if (ahead >= 20) return 'critical';
@@ -893,7 +884,7 @@ function meterStatus(percent, expectedPercent, severity) {
     if (ahead <= -10) return 'spare';
     return 'good';
   }
-  return severityToStatus(severity, percent);
+  return percentToStatus(percent);
 }
 
 // Gradual pace-diff tint: green deepens below pace, yellow -> orange -> red above it.
@@ -1336,7 +1327,7 @@ function compactCard({ label, note, history }) {
   `;
 }
 
-function meterCard({ label, percent, resetsAt, sub, expectedPercent, note, valueText, history, wide, accent, statusText }, status) {
+function meterCard({ label, percent, resetsAt, sub, expectedPercent, note, valueText, history, wide, accent }, status) {
   const pct = Math.max(0, Math.min(100, percent));
   const hasPace = expectedPercent != null;
   const expPct = hasPace ? Math.max(0, Math.min(100, expectedPercent)) : 0;
@@ -1346,7 +1337,7 @@ function meterCard({ label, percent, resetsAt, sub, expectedPercent, note, value
   const diffText = roundedDiff == null ? usedText
     : roundedDiff > 0 ? `+${roundedDiff}%`
     : roundedDiff === 0 ? '0%' : `${roundedDiff}%`;
-  const usedStatus = severityToStatus(statusText, pct);
+  const usedStatus = percentToStatus(pct);
   const diffStatus = status;
   const isDiff = document.documentElement.dataset.pctDisplay === 'diff';
   const shown = isDiff ? diffText : usedText;
@@ -1684,7 +1675,7 @@ async function refresh() {
   let provider = null;
   function render(opts) {
     const p = opts.percent ?? 0;
-    const status = meterStatus(p, opts.expectedPercent, opts.statusText);
+    const status = meterStatus(p, opts.expectedPercent);
     meters.push({ provider, tag: opts.tag, percent: p, status, dot: opts.dot !== false });
     return meterCard(opts, status);
   }
@@ -1709,7 +1700,6 @@ async function refresh() {
       tag: '5h',
       label: '5h',
       percent: sessionPct,
-      statusText: sessionLimit?.severity,
       resetsAt: sessionResetsAt,
       expectedPercent: sessionPace,
       history: windowHistory('session', sessionResetsAt, FIVE_HOURS_MS),
@@ -1722,7 +1712,6 @@ async function refresh() {
       tag: '7d',
       label: '7d',
       percent: weeklyPct,
-      statusText: weeklyLimit?.severity,
       resetsAt: weeklyResetsAt,
       expectedPercent: weeklyPace,
       history: windowHistory('weekly', weeklyResetsAt, SEVEN_DAYS_MS),
@@ -1750,7 +1739,6 @@ async function refresh() {
         tag: name,
         label: `${escapeHtml(name)} · 7d`,
         percent: limit.percent ?? 0,
-        statusText: limit.severity,
         resetsAt: limit.resets_at,
         expectedPercent: pace,
         // The server records no history for a limit it can't name.
@@ -1798,7 +1786,6 @@ async function refresh() {
           dot: false,
           label: 'Extra usage credits',
           percent: eu.utilization ?? 0,
-          statusText: data.spend?.severity,
           valueText: euValue,
           resetsAt,
           wide: true,
@@ -1839,7 +1826,6 @@ async function refresh() {
           label: windowMs === FIVE_HOURS_MS ? '5h'
             : windowMs === SEVEN_DAYS_MS ? '7d' : escapeHtml(limit.label || 'Codex rate limit'),
           percent: limit.percent,
-          statusText: limit.severity,
           resetsAt,
           expectedPercent: expected,
           history: windowHistory(codexMetricId(limit), resetsAt, windowMs),
@@ -1923,7 +1909,6 @@ async function refresh() {
           tag: antigravityModelTag(model),
           label: escapeHtml(shortLabel && duration ? duration : fallback),
           percent: model.percent,
-          statusText: model.severity,
           resetsAt,
           expectedPercent: expected,
           accent,
