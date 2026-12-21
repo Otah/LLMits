@@ -601,13 +601,14 @@
     display: inline-flex;
     align-items: center;
     gap: 5px;
+    max-width: 100%;
     font-size: 11.5px;
     font-weight: 650;
+    line-height: 1.3;
     padding: 2px 9px;
     border-radius: 999px;
     background: var(--crit-pill);
     color: var(--critical);
-    white-space: nowrap;
   }
   .limit-pill .dot {
     width: 6px;
@@ -735,7 +736,8 @@
     display: flex;
     align-items: center;
     justify-content: flex-start;
-    gap: 10px;
+    flex-wrap: wrap;
+    gap: 6px 10px;
     margin-bottom: 10px;
   }
   .pool-heading {
@@ -745,6 +747,7 @@
     font-size: 13px;
     font-weight: 550;
     color: var(--text-secondary);
+    white-space: nowrap;
   }
   .pool-icons {
     display: inline-flex;

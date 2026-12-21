@@ -1,4 +1,4 @@
-const SHELL_CACHE = 'claude-stats-shell-v56';
+const SHELL_CACHE = 'claude-stats-shell-v57';
 const SHELL_ASSETS = [
   '/',
   '/pace.js',
