@@ -559,16 +559,20 @@ function codexRpcRateLimits() {
     }
 
     function send(message) {
-      child.stdin.write(`${JSON.stringify(message)}\n`);
+      if (settled || !child.stdin.writable) return;
+      child.stdin.write(`${JSON.stringify(message)}\n`, (err) => {
+        if (err) finish(err);
+      });
     }
 
     child.on('error', (err) => finish(err));
+    child.stdin.on('error', (err) => finish(err));
     child.stderr.on('data', (chunk) => {
       stderr += chunk.toString();
     });
-    child.on('exit', (code) => {
-      if (!settled && code !== 0) {
-        finish(new Error(stderr.trim() || `Codex app-server exited with code ${code}.`));
+    child.on('exit', (code, signal) => {
+      if (!settled) {
+        finish(new Error(stderr.trim() || `Codex app-server exited (${signal || `code ${code}`}).`));
       }
     });
 
@@ -1316,15 +1320,18 @@ app.listen(PORT, () => {
 
 // Keep the cache warm and evaluate notification thresholds on a fixed cadence,
 // independent of whether any client is actively polling /api/usage.
-setInterval(() => {
+function refreshAllBackground() {
   refreshCache().catch((err) => console.error('background refresh failed:', err.message));
-  refreshCodexCache().catch((err) => console.error('background codex refresh failed:', err.message));
-  refreshAntigravityCache().catch((err) => console.error('background antigravity refresh failed:', err.message));
+  // Run CLI subprocesses one after another so their memory peaks don't overlap.
+  refreshCodexCache()
+    .catch((err) => console.error('background codex refresh failed:', err.message))
+    .finally(() => {
+      refreshAntigravityCache().catch((err) => console.error('background antigravity refresh failed:', err.message));
+    });
   warnFreeResets();
-}, CACHE_TTL_MS);
-refreshCache().catch((err) => console.error('initial refresh failed:', err.message));
-refreshCodexCache().catch((err) => console.error('initial codex refresh failed:', err.message));
-refreshAntigravityCache().catch((err) => console.error('initial antigravity refresh failed:', err.message));
+}
+setInterval(refreshAllBackground, CACHE_TTL_MS);
+refreshAllBackground();
 if (!CLAUDE_RESETS_ENABLED && process.env.CLAUDE_RESETS) {
   console.error(`CLAUDE_RESETS=${process.env.CLAUDE_RESETS} is ignored; only 1 turns the Claude lookup on`);
 }
