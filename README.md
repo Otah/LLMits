@@ -12,8 +12,8 @@ services available on the machine are shown in the UI.
 
 ## Screenshots
 
-All providers (Claude Code, Codex, and Antigravity) with free limit resets and
-sample data across different settings:
+All providers (Claude Code, Codex, and Antigravity) with pace highlights, free
+limit resets, and sample data across different settings:
 
 | Light · Separate pace bar · Expanded history | Dark · Marker on usage bar · Custom title | Compact mobile (390 px) · Marker |
 | :---: | :---: | :---: |
@@ -27,17 +27,21 @@ sample data across different settings:
   (currently its 5-hour and 7-day windows).
 - **Antigravity limits** — quota windows and prompt credits reported by the
   local Antigravity CLI (`agy usage`) or a running Antigravity language server.
-- **Provider cards** — each row shows the window (`5h`, `7d`), inline reset
-  countdown with local reset time, percentage used, and meter bar. Antigravity
-  groups windows under each model pool.
-  Open **Settings** to switch **Card percentage** between **Current usage**
-  (colored by absolute fullness: amber at 70%+, orange at 85%+, red at 95%+)
-  and **Pace diff** (colored by `actual − expected`: green at −10+ pts behind,
-  amber at +5+ pts ahead, red at +20+ pts ahead).
-- **Expected usage display** — shows where usage would be at an even pace.
-  Open **Settings** below the provider cards to choose between a **Separate bar**
-  below the meter (default) and a **Marker on usage bar** (vertical tick).
-  The choice is remembered in `localStorage`.
+- **Provider cards** — each provider displays 5-hour and 7-day windows in two
+  columns (stacked on mobile), showing the local reset time, percentage used,
+  and difference from expected usage in percentage points. Negative numbers mean
+  usage is below pace. Choose **Settings → Expected usage display** to show
+  expected usage as a **Separate bar** (default) or a **Marker on usage bar**.
+  A reset countdown appears when space allows.
+- **Pace highlights & card color** — choose **Settings → Highlight**. **Both**
+  (default) highlights the lowest pace difference separately for each window.
+  Choose **5h** or **7d** to highlight just one window, or **Off** to disable
+  highlights. The comparison uses unrounded values and highlights exact ties.
+  **Combined** picks the lowest weekly gap plus a quarter of the 5-hour gap
+  (zero if unavailable). It ranks models at 85% or more of their 5-hour
+  limit last. Cached readings and models at either limit are excluded. Choose
+  **Settings → Card color** to color either **Usage** (70% amber, 85% orange,
+  95% red) or **Pace** (green-to-red scale), or leave numbers neutral (**Off**).
 - **Usage history** — click anywhere on a row with a chart icon or focus it
   and press `Enter` or `Space` to open or close the chart. The chart includes
   an even-pace line when the window and limit are known. Hover or tap the chart
@@ -271,8 +275,9 @@ stuck returning `429` for a while. To avoid making that worse, the server:
 server.js                    Express server, API proxy, notification logic
 history.js                   Usage history: recording, retention, chart series
 resets.js                    Free limit resets: parsing and expiry warnings
-test/                        Tests for usage history and free resets
-public/index.html            The entire no-build dashboard (HTML/CSS/JS)
+test/                        Tests for usage history, free resets, and pace highlights
+public/index.html            No-build dashboard (HTML/CSS/JS)
+public/pace.js               Pace comparisons and combined score
 public/sw.js                 Service worker: offline shell, push handling
 public/manifest.webmanifest  PWA manifest
 public/icons/                Icon set (favicon, apple-touch, maskable)
@@ -284,8 +289,7 @@ docs/                        Screenshots referenced by README.md
 
 See [AGENTS.md](AGENTS.md) for repository conventions. The short version: keep
 it simple — plain Node, plain HTML/CSS/JS, and existing dependencies over new
-build tooling. Only the usage history and free resets have automated tests
-(`npm test`), so exercise the affected endpoint or UI path manually, and run
+build tooling. Exercise the affected endpoint or UI path manually, and run
 `npm run check` and `npm test` before opening a PR.
 
 ## License
