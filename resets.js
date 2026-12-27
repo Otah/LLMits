@@ -66,7 +66,7 @@ function warningPayload(provider, count, expiresAt, now) {
   const one = count === 1;
   const label = PROVIDER_LABELS[provider];
   return {
-    title: `${label} free reset expiring`,
+    title: `⏳ ${label} free reset expiring`,
     body: `${count} free reset${one ? ' expires' : 's expire'} in ${left}, on ${at}. `
       + `Use ${one ? 'it' : 'them'} in ${label} before then, or ${one ? 'it is' : 'they are'} lost.`,
     tag: `${provider}-free-reset-${expiresAt}`,

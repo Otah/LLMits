@@ -68,6 +68,13 @@ const SEVERITY_LABELS = {
   critical: 'Critical — limit reached',
 };
 
+const NOTIFICATION_EMOJIS = {
+  info: '🟡',
+  warning: '⚠️',
+  critical: '🛑',
+  reset: '✅',
+};
+
 function loadJSON(filePath, fallback) {
   try {
     return JSON.parse(fs.readFileSync(filePath, 'utf8'));
@@ -334,9 +341,11 @@ function claudeMetrics(data) {
   return metrics;
 }
 
-function formatNotificationTitle({ provider, label }, event = 'threshold') {
-  const title = `${PROVIDER_LABELS[provider]} ${label}`;
-  return event === 'reset' ? `${title} reset` : title;
+function formatNotificationTitle({ provider, label }, kind) {
+  const emoji = NOTIFICATION_EMOJIS[kind];
+  const base = `${PROVIDER_LABELS[provider]} ${label}`;
+  const title = kind === 'reset' ? `${base} reset` : base;
+  return emoji ? `${emoji} ${title}` : title;
 }
 
 function evaluateMetricThresholds(data, metrics) {
@@ -386,7 +395,7 @@ function evaluateMetricThresholds(data, metrics) {
         usageEffectText(data, metric, percent, percents)
       );
       sendNotificationToAll({
-        title: formatNotificationTitle(notificationMetric),
+        title: formatNotificationTitle(notificationMetric, crossed.severity),
         body,
         tag: `${metric}-${crossed.severity}`,
       });

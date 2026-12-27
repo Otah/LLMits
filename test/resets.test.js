@@ -103,7 +103,7 @@ test('an expiry within 48 hours is announced once', async () => {
   await warnExpiring('claude', claudeAt(47), { ...ctx, now: NOW });
   await warnExpiring('claude', claudeAt(47), { ...ctx, now: NOW + HOUR });
   assert.strictEqual(ctx.sent.length, 1);
-  assert.strictEqual(ctx.sent[0].title, 'Claude free reset expiring');
+  assert.strictEqual(ctx.sent[0].title, '⏳ Claude free reset expiring');
   assert.match(ctx.sent[0].body, /^1 free reset expires in 47 hours, on Sun,? 6 Dec(,| at) 11:00 UTC\. Use it in Claude before then, or it is lost\.$/);
   assert.strictEqual(ctx.sent[0].tag, `claude-free-reset-${NOW + 47 * HOUR}`);
   assert.ok(ctx.saves() >= 1);
