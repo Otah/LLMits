@@ -25,6 +25,7 @@ const KEYCHAIN_SERVICES = [
 ];
 const CACHE_TTL_MS = 3 * 60 * 1000;
 const MAX_CACHE_AGE_MS = 24 * 60 * 60 * 1000;
+const KEYCHAIN_ITEM_NOT_FOUND = 44; // exit code of /usr/bin/security
 const ERROR_BACKOFF_MS = 60 * 1000;
 const PUSH_TIMEOUT_MS = 10 * 1000;
 
@@ -146,10 +147,13 @@ async function readCredentialsJson() {
     return await fs.promises.readFile(CREDENTIALS_PATH, 'utf8');
   } catch (fileError) {
     if (!keychainError) throw fileError;
-    throw new Error(
+    const err = new Error(
       `Claude credentials were unavailable in the macOS Keychain and at ${CREDENTIALS_PATH} ` +
         `(${(keychainError.stderr || keychainError.message).trim()}). Is Claude Code logged in?`,
     );
+    // A locked or denied Keychain is a real failure; only a missing item means "not logged in".
+    if (fileError.code === 'ENOENT' && keychainError.code === KEYCHAIN_ITEM_NOT_FOUND) err.code = 'ENOENT';
+    throw err;
   }
 }
 
@@ -480,7 +484,7 @@ async function refreshCache() {
   } catch (err) {
     console.error('Could not read Claude Code credentials:', err.message);
     lastError = {
-      status: 500,
+      status: err.code === 'ENOENT' ? 404 : 500,
       body: JSON.stringify({
         error: `Could not read Claude Code credentials on the server. ${err.message}`,
       }),

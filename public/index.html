@@ -2024,7 +2024,9 @@ async function refresh() {
     if (!res) throw result.reason;
     const data = await res.json().catch(() => null);
     if (!res.ok) {
-      const err = new Error(data?.error || `HTTP ${res.status}`);
+      // Anthropic errors are passed through as { error: { type, message } }.
+      const detail = data?.error?.message || data?.error;
+      const err = new Error(typeof detail === 'string' ? detail : `HTTP ${res.status}`);
       err.status = res.status;
       throw err;
     }
@@ -2037,7 +2039,8 @@ async function refresh() {
     cardsEl.innerHTML = '';
     section.querySelector('.updated').textContent = '';
     section.classList.add('hidden');
-    if (err?.status !== 404) failedSections.push({ section, cardsEl, err });
+    // Not installed, not logged in or no active subscription: the provider isn't in use.
+    if (![401, 403, 404].includes(err?.status)) failedSections.push({ section, cardsEl, err });
   }
 
   // Collect every rendered meter so the tab can list each one and dot the worst.
