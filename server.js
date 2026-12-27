@@ -69,8 +69,8 @@ const SEVERITY_LABELS = {
 };
 
 const NOTIFICATION_EMOJIS = {
-  info: '🟡',
-  warning: '⚠️',
+  info: '⚠️',
+  warning: '🚨',
   critical: '🛑',
   reset: '✅',
 };
