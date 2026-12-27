@@ -10,6 +10,7 @@ const webpush = require('web-push');
 const { execFile } = require('child_process');
 const { promisify } = require('util');
 const { createHistory } = require('./history');
+const { rateLimitWaitMs } = require('./ratelimit');
 const { claudeResets, claudeResetsProblem, codexResets, summarize, warnExpiring } = require('./resets');
 
 const execFileAsync = promisify(execFile);
@@ -26,6 +27,8 @@ const KEYCHAIN_SERVICES = [
 const CACHE_TTL_MS = 3 * 60 * 1000;
 const MAX_CACHE_AGE_MS = 24 * 60 * 60 * 1000;
 const KEYCHAIN_ITEM_NOT_FOUND = 44; // exit code of /usr/bin/security
+const TOKEN_EXPIRED = 'TOKEN_EXPIRED';
+const CREDENTIAL_ERROR_STATUS = { ENOENT: 404, [TOKEN_EXPIRED]: 401 };
 const ERROR_BACKOFF_MS = 60 * 1000;
 const PUSH_TIMEOUT_MS = 10 * 1000;
 
@@ -161,6 +164,12 @@ async function getAccessToken() {
   const parsed = JSON.parse(await readCredentialsJson());
   const token = parsed.claudeAiOauth && parsed.claudeAiOauth.accessToken;
   if (!token) throw new Error('Credentials contained no claudeAiOauth.accessToken.');
+  const { expiresAt } = parsed.claudeAiOauth;
+  if (Number.isFinite(expiresAt) && expiresAt <= Date.now()) {
+    const err = new Error('The Claude Code login has expired; using Claude Code renews it.');
+    err.code = TOKEN_EXPIRED;
+    throw err;
+  }
   return token;
 }
 
@@ -192,6 +201,7 @@ app.use(express.static(path.join(__dirname, 'public'), {
 
 let cache = null; // { status, body, fetchedAt } — last successful (2xx) response
 let lastError = null; // { status, body, attemptedAt } — most recent failed upstream attempt
+let claudeRateLimit = null; // { accessToken, consecutive, until } — set while Anthropic keeps answering 429
 let codexCache = null; // { status, body, fetchedAt } — last successful Codex response
 let codexLastError = null; // { status, body, attemptedAt } — most recent failed Codex attempt
 const freeResets = { claude: null, codex: null }; // { resets, fetchedAt } — last successful reading
@@ -484,7 +494,7 @@ async function refreshCache() {
   } catch (err) {
     console.error('Could not read Claude Code credentials:', err.message);
     lastError = {
-      status: err.code === 'ENOENT' ? 404 : 500,
+      status: CREDENTIAL_ERROR_STATUS[err.code] ?? 500,
       body: JSON.stringify({
         error: `Could not read Claude Code credentials on the server. ${err.message}`,
       }),
@@ -492,6 +502,10 @@ async function refreshCache() {
     };
     return;
   }
+
+  // Logging in again is the known fix for a stuck 429, so a new token gets a fresh try.
+  if (claudeRateLimit?.accessToken !== accessToken) claudeRateLimit = null;
+  if (claudeRateLimit && Date.now() < claudeRateLimit.until) return;
 
   try {
     const upstream = await fetch('https://api.anthropic.com/api/oauth/usage', {
@@ -506,6 +520,7 @@ async function refreshCache() {
     if (upstream.ok) {
       cache = { status: upstream.status, body, fetchedAt: Date.now() };
       lastError = null;
+      claudeRateLimit = null;
       try {
         const data = JSON.parse(body);
         const metrics = claudeMetrics(data);
@@ -517,6 +532,12 @@ async function refreshCache() {
     } else {
       console.error(`Claude usage upstream returned ${upstream.status}:`, body.slice(0, 500));
       lastError = { status: upstream.status, body, attemptedAt: Date.now() };
+      if (upstream.status === 429) {
+        const consecutive = (claudeRateLimit?.consecutive ?? 0) + 1;
+        const wait = rateLimitWaitMs(consecutive, upstream.headers.get('retry-after'));
+        claudeRateLimit = { accessToken, consecutive, until: Date.now() + wait };
+        console.error(`Claude usage: next try in ${Math.ceil(wait / 60000)} min`);
+      }
     }
   } catch (err) {
     console.error('Claude usage upstream request failed:', err.name, err.message);

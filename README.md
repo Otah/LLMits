@@ -254,6 +254,11 @@ stuck returning `429` for a while. To avoid making that worse, the server:
   clients instead of re-fetching on every request.
 - Backs off for `ERROR_BACKOFF_MS` after a failed upstream request, so repeated
   polling during an outage doesn't keep hammering the endpoint.
+- Waits longer after each Claude `429` in a row (3 minutes, doubling up to an
+  hour), or as long as `Retry-After` asks if that is more (at most a day).
+  Logging in again ends the wait.
+- Doesn't contact Anthropic with an expired Claude Code login. Claude stays
+  hidden, or shows its last reading, until Claude Code renews the login.
 - Refreshes in the background on a fixed cadence, independent of whether any
   browser is open — this keeps the cache warm and lets notification thresholds
   fire even with the dashboard closed.
@@ -276,6 +281,7 @@ stuck returning `429` for a while. To avoid making that worse, the server:
 server.js                    Express server, API proxy, notification logic
 history.js                   Usage history: recording, retention, chart series
 resets.js                    Free limit resets: parsing and expiry warnings
+ratelimit.js                 Wait times after Claude rate limits
 test/                        Tests for usage history, free resets, and pace highlights
 public/index.html            No-build dashboard (HTML/CSS/JS)
 public/pace.js               Pace comparisons and combined score
