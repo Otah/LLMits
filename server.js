@@ -1252,8 +1252,13 @@ app.get('/api/usage', async (req, res) => {
     res.status(cache.status).type('application/json').send(cache.body);
   }
 
+  function sendLastError() {
+    if (lastError.loginEnded) res.set('X-Login-Expired', 'true');
+    res.status(lastError.status).type('application/json').send(lastError.body);
+  }
+
   function sendTooOld() {
-    if (lastError?.loginEnded) res.status(lastError.status).type('application/json').send(lastError.body);
+    if (lastError?.loginEnded) sendLastError();
     else res.status(503).json({ error: 'Claude usage data is older than 24 hours.' });
   }
 
@@ -1266,7 +1271,7 @@ app.get('/api/usage', async (req, res) => {
   if (lastError && Date.now() - lastError.attemptedAt < ERROR_BACKOFF_MS) {
     if (cacheIsUsable()) sendCachedUsage(true);
     else if (cache) sendTooOld();
-    else res.status(lastError.status).type('application/json').send(lastError.body);
+    else sendLastError();
     return;
   }
 
@@ -1279,7 +1284,7 @@ app.get('/api/usage', async (req, res) => {
   } else if (cache) {
     sendTooOld();
   } else {
-    res.status(lastError.status).type('application/json').send(lastError.body);
+    sendLastError();
   }
 });
 

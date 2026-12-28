@@ -57,6 +57,7 @@
     --chart-line:      #2a78d6;
     --good:            #0ca30c;
     --warning:         #fab219;
+    --warning-text:    #8a5a00;
     --serious:         #ec835a;
     --critical:        #d03b3b;
     --use-now:         #096c47;
@@ -89,6 +90,7 @@
     --chart-line:      #3987e5;
     --good:            #0ca30c;
     --warning:         #fab219;
+    --warning-text:    #fab219;
     --serious:         #ec835a;
     --critical:        #e66767;
     --use-now:         #70dfb0;
@@ -612,6 +614,19 @@
     font-size: 16px;
     font-weight: 500;
   }
+  .warn-pill {
+    font-size: 11.5px;
+    font-weight: 650;
+    line-height: 1.3;
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--warning) 15%, transparent);
+    color: var(--warning-text);
+  }
+  .usage-section.stale .pace-diff {
+    opacity: 0.4;
+    filter: grayscale(1);
+  }
   .updated, .resets, .pace-footer, .setting-description {
     font-size: 13px;
     color: var(--text-muted);
@@ -1062,6 +1077,7 @@
       <section class="usage-section hidden" id="claude-section" data-model="claude">
         <div class="section-head">
           <h2><img class="provider-logo" src="/logos/claude.svg" alt="" width="20" height="20">Claude</h2>
+          <span class="warn-pill hidden"></span>
           <span class="best-label"></span>
         </div>
         <div class="updated"></div>
@@ -1072,6 +1088,7 @@
       <section class="usage-section hidden" id="codex-section" data-model="codex">
         <div class="section-head">
           <h2><img class="provider-logo provider-logo-codex" src="/logos/codex.svg" alt="" width="20" height="20">Codex</h2>
+          <span class="warn-pill hidden"></span>
           <span class="best-label"></span>
         </div>
         <div class="updated"></div>
@@ -1082,6 +1099,7 @@
       <section class="usage-section hidden" id="antigravity-section">
         <div class="section-head">
           <h2><img class="provider-logo" src="/logos/antigravity.svg" alt="" width="20" height="20">Antigravity</h2>
+          <span class="warn-pill hidden"></span>
         </div>
         <div class="updated"></div>
         <div class="cards" id="antigravity-cards"></div>
@@ -2028,6 +2046,7 @@ async function refresh() {
       const detail = data?.error?.message || data?.error;
       const err = new Error(typeof detail === 'string' ? detail : `HTTP ${res.status}`);
       err.status = res.status;
+      err.loginExpired = res.headers.get('X-Login-Expired') === 'true';
       throw err;
     }
     if (!data) throw new Error('Invalid JSON response');
@@ -2050,12 +2069,22 @@ async function refresh() {
   const activeModels = [];
   const fetchedTimes = [];
 
+  function setWarning(section, warning) {
+    const pill = section.querySelector('.warn-pill');
+    pill.textContent = warning === 'login' ? '⚠️ Sign in again' : warning ? '⚠️' : '';
+    pill.title = warning === 'outage' ? 'Temporarily unavailable' : '';
+    pill.classList.toggle('hidden', !warning);
+  }
+
   function showProvider(section, response, entries) {
     const stale = response.headers.get('X-Data-Stale') === 'true';
     const fetched = new Date(response.headers.get('X-Data-Fetched-At') || Date.now());
     const time = fetched.toLocaleTimeString('en-GB');
-    const reason = response.headers.get('X-Login-Expired') === 'true' ? 'login expired, sign in again' : 'temporarily unavailable';
-    section.querySelector('.updated').textContent = stale ? `Cached ${time} — ${reason}` : '';
+    const loginExpired = response.headers.get('X-Login-Expired') === 'true';
+    const reason = loginExpired ? '' : ' — temporarily unavailable';
+    section.querySelector('.updated').textContent = stale ? `Cached ${time}${reason} · not ranked` : '';
+    section.classList.toggle('stale', stale);
+    setWarning(section, stale && (loginExpired ? 'login' : 'outage'));
     section.querySelector('.section-head').title = stale ? '' : `Updated ${time}`;
     section.classList.remove('hidden');
     if (!stale) {
@@ -2335,6 +2364,7 @@ async function refresh() {
     for (const { section, cardsEl, err } of failedSections) {
       cardsEl.innerHTML = `<div class="provider-error">Unavailable: ${escapeHtml(err?.message || 'Unknown error')}</div>`;
       section.classList.remove('hidden');
+      setWarning(section, err?.loginExpired ? 'login' : 'outage');
     }
     updateTab(meters);
   } else {
