@@ -2054,7 +2054,8 @@ async function refresh() {
     const stale = response.headers.get('X-Data-Stale') === 'true';
     const fetched = new Date(response.headers.get('X-Data-Fetched-At') || Date.now());
     const time = fetched.toLocaleTimeString('en-GB');
-    section.querySelector('.updated').textContent = stale ? `Cached ${time} — temporarily unavailable` : '';
+    const reason = response.headers.get('X-Login-Expired') === 'true' ? 'login expired, sign in again' : 'temporarily unavailable';
+    section.querySelector('.updated').textContent = stale ? `Cached ${time} — ${reason}` : '';
     section.querySelector('.section-head').title = stale ? '' : `Updated ${time}`;
     section.classList.remove('hidden');
     if (!stale) {
