@@ -10,6 +10,7 @@ const webpush = require('web-push');
 const { execFile } = require('child_process');
 const { promisify } = require('util');
 const { createHistory } = require('./history');
+const { claudeLoginEnded } = require('./login');
 const { rateLimitWaitMs } = require('./ratelimit');
 const { claudeResets, claudeResetsProblem, codexResets, summarize, warnExpiring } = require('./resets');
 
@@ -28,7 +29,8 @@ const CACHE_TTL_MS = 3 * 60 * 1000;
 const MAX_CACHE_AGE_MS = 24 * 60 * 60 * 1000;
 const KEYCHAIN_ITEM_NOT_FOUND = 44; // exit code of /usr/bin/security
 const TOKEN_EXPIRED = 'TOKEN_EXPIRED';
-const CREDENTIAL_ERROR_STATUS = { ENOENT: 404, [TOKEN_EXPIRED]: 401 };
+const LOGIN_ENDED = 'LOGIN_ENDED';
+const CREDENTIAL_ERROR_STATUS = { ENOENT: 404, [TOKEN_EXPIRED]: 401, [LOGIN_ENDED]: 503 };
 const ERROR_BACKOFF_MS = 60 * 1000;
 const PUSH_TIMEOUT_MS = 10 * 1000;
 
@@ -162,6 +164,11 @@ async function readCredentialsJson() {
 
 async function getAccessToken() {
   const parsed = JSON.parse(await readCredentialsJson());
+  if (claudeLoginEnded(parsed.claudeAiOauth)) {
+    const err = new Error('Claude login expired, sign in again.');
+    err.code = LOGIN_ENDED;
+    throw err;
+  }
   const token = parsed.claudeAiOauth && parsed.claudeAiOauth.accessToken;
   if (!token) throw new Error('Credentials contained no claudeAiOauth.accessToken.');
   const { expiresAt } = parsed.claudeAiOauth;
@@ -496,8 +503,11 @@ async function refreshCache() {
     lastError = {
       status: CREDENTIAL_ERROR_STATUS[err.code] ?? 500,
       body: JSON.stringify({
-        error: `Could not read Claude Code credentials on the server. ${err.message}`,
+        error: err.code === LOGIN_ENDED
+          ? err.message
+          : `Could not read Claude Code credentials on the server. ${err.message}`,
       }),
+      loginEnded: err.code === LOGIN_ENDED,
       attemptedAt: Date.now(),
     };
     return;
@@ -1238,7 +1248,18 @@ app.get('/api/usage', async (req, res) => {
   function sendCachedUsage(stale = false) {
     res.set('X-Data-Fetched-At', new Date(cache.fetchedAt).toISOString());
     res.set('X-Data-Stale', String(stale));
+    if (stale && lastError?.loginEnded) res.set('X-Login-Expired', 'true');
     res.status(cache.status).type('application/json').send(cache.body);
+  }
+
+  function sendLastError() {
+    if (lastError.loginEnded) res.set('X-Login-Expired', 'true');
+    res.status(lastError.status).type('application/json').send(lastError.body);
+  }
+
+  function sendTooOld() {
+    if (lastError?.loginEnded) sendLastError();
+    else res.status(503).json({ error: 'Claude usage data is older than 24 hours.' });
   }
 
   if (cache && Date.now() - cache.fetchedAt < CACHE_TTL_MS) {
@@ -1249,8 +1270,8 @@ app.get('/api/usage', async (req, res) => {
   // Don't hammer a failing/rate-limited upstream just because clients keep polling.
   if (lastError && Date.now() - lastError.attemptedAt < ERROR_BACKOFF_MS) {
     if (cacheIsUsable()) sendCachedUsage(true);
-    else if (cache) res.status(503).json({ error: 'Claude usage data is older than 24 hours.' });
-    else res.status(lastError.status).type('application/json').send(lastError.body);
+    else if (cache) sendTooOld();
+    else sendLastError();
     return;
   }
 
@@ -1261,9 +1282,9 @@ app.get('/api/usage', async (req, res) => {
   } else if (cacheIsUsable()) {
     sendCachedUsage(true);
   } else if (cache) {
-    res.status(503).json({ error: 'Claude usage data is older than 24 hours.' });
+    sendTooOld();
   } else {
-    res.status(lastError.status).type('application/json').send(lastError.body);
+    sendLastError();
   }
 });
 

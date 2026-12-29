@@ -282,6 +282,7 @@ server.js                    Express server, API proxy, notification logic
 history.js                   Usage history: recording, retention, chart series
 resets.js                    Free limit resets: parsing and expiry warnings
 ratelimit.js                 Wait times after Claude rate limits
+login.js                     Detects a Claude login that needs a new sign-in
 test/                        Tests for usage history, free resets, and pace highlights
 public/index.html            No-build dashboard (HTML/CSS/JS)
 public/pace.js               Pace comparisons and combined score

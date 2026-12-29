@@ -6,6 +6,7 @@
 - `history.js` records usage readings and builds chart series.
 - `resets.js` parses free limit resets and sends expiry warnings.
 - `ratelimit.js` decides how long to wait after Anthropic rate-limits a request.
+- `login.js` detects a Claude login that has ended and needs a new sign-in.
 - `public/index.html` is the no-build browser UI.
 - `public/sw.js` is the service worker.
 - Keep this repository simple: prefer plain Node, plain HTML/CSS/JS, and existing dependencies over adding build tooling.
@@ -18,7 +19,7 @@
 
 ## Validation
 
-- `npm test` covers the usage history, pace, free resets and rate-limit waits only; there are no other automated tests.
+- `npm test` covers the usage history, pace, free resets and rate-limit waits and ended logins only; there are no other automated tests.
 - For server changes, run `npm run dev` and exercise the affected endpoint or UI path.
 - For frontend/service-worker changes, check the browser console and reload/update behavior manually when relevant.
 
